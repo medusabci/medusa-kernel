@@ -8,6 +8,10 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 from numpy import linalg as nlinalg
 from numpy.typing import NDArray
 from scipy import linalg as slinalg
+from scipy.optimize import linear_sum_assignment
+from scipy.special import eval_legendre
+
+from medusa.core.data.eeg.montages import get_coordinates, resolve_label
 
 if TYPE_CHECKING:
     from medusa.core.legacy.biosignals.eeg.eeg import EEGChannelSet
@@ -19,6 +23,7 @@ __all__ = [
     "CSP",
     "CCA",
     "TRCA",
+    "SphericalSplineInterpolator",
 ]
 
 
@@ -1227,3 +1232,185 @@ class TRCA:
 
         # Return eigenvector related to greater eigenvalue
         return eig_vect[:, np.where(eig_val == np.max(eig_val))[0][0]]
+
+class SphericalSplineInterpolator:
+    """Adapt an EEG montage to a subset of supported electrode positions.
+
+    Shared positions are preserved exactly. Remaining positions are assigned
+    one-to-one by minimizing the total angular distance. Both interpolation
+    matrices are computed during fit; signals use the last axis for channels.
+
+    Parameters
+    ----------
+    alpha : float
+        Positive regularization parameter.
+    stiffness : int
+        Spherical spline order.
+    n_legendre : int
+        Number of Legendre terms.
+    max_distance_deg : float or None
+        Optional maximum allowed angular displacement for each assignment.
+    dtype : numpy dtype
+        Floating-point dtype of the stored interpolation matrices.
+
+    References
+    ----------
+    Perrin et al. (1989). Spherical splines for scalp potential and current
+    density mapping. Electroencephalogr Clin Neurophysiol, 72(2), 184-187.
+    """
+
+    def __init__(
+        self,
+        alpha: float = 1e-5,
+        stiffness: int = 4,
+        n_legendre: int = 50,
+        max_distance_deg: float | None = None,
+        dtype: np.dtype = np.float32,
+    ) -> None:
+        if not np.isfinite(alpha) or alpha <= 0:
+            raise ValueError('alpha must be finite and positive.')
+        for name, value in [('stiffness', stiffness), ('n_legendre', n_legendre)]:
+            if not isinstance(value, (int, np.integer)) or value < 1:
+                raise ValueError(f'{name} must be a positive integer.')
+        if max_distance_deg is not None and not 0 <= max_distance_deg <= 180:
+            raise ValueError('max_distance_deg must be between 0 and 180.')
+        self.dtype = np.dtype(dtype)
+        if self.dtype not in (np.dtype('float32'), np.dtype('float64')):
+            raise ValueError('dtype must be float32 or float64.')
+        self.alpha = alpha
+        self.stiffness = int(stiffness)
+        self.n_legendre = int(n_legendre)
+        self.max_distance_deg = max_distance_deg
+        self.is_fitted = False
+
+    @staticmethod
+    def _positions(labels: list[str]) -> NDArray:
+        keys = [resolve_label(label) for label in labels]
+        if not keys or len(set(keys)) != len(keys):
+            raise ValueError('Labels must be nonempty and unique after alias resolution.')
+        coords = get_coordinates(keys, dim='3D', coord_system='cartesian')
+        missing = [key for key in keys if key not in coords]
+        if missing:
+            raise ValueError(f'Unknown EEG positions: {missing}')
+        pos = np.array([[coords[key][axis] for axis in 'xyz'] for key in keys],
+                       dtype=np.float64)
+        norms = np.linalg.norm(pos, axis=1)
+        if not np.all(np.isfinite(norms) & (norms > 0)):
+            raise ValueError('Invalid electrode coordinates.')
+        pos /= norms[:, None]
+        distances = np.linalg.norm(pos[:, None] - pos[None, :], axis=-1)
+        if np.any(np.triu(distances < 1e-7, k=1)):
+            raise ValueError('Multiple electrodes have the same position.')
+        return pos
+
+    def _kernel(self, cos_theta: NDArray) -> NDArray:
+        cos_theta = np.clip(cos_theta, -1., 1.)
+        g = np.zeros_like(cos_theta)
+        for n in range(1, self.n_legendre + 1):
+            g += ((2*n + 1) / float((n*(n+1))**self.stiffness)
+                  * eval_legendre(n, cos_theta))
+        return g / (4*np.pi)
+
+    def _weights(self, pos_from: NDArray, pos_to: NDArray) -> NDArray:
+        """Return weights in (n_targets, n_sources) orientation."""
+        n = len(pos_from)
+        g = self._kernel(pos_from @ pos_from.T)
+        g += self.alpha * np.eye(n)
+        system = np.block([[g, np.ones((n, 1))],
+                           [np.ones((1, n)), np.zeros((1, 1))]])
+        target = np.column_stack((self._kernel(pos_to @ pos_from.T),
+                                  np.ones(len(pos_to))))
+        return slinalg.solve(system, target.T, assume_a='sym').T[:, :n]
+
+    def fit(self, l_cha: list[str], l_cha_supported: list[str]) -> None:
+        """Fit the forward and backward spatial transformations.
+
+        Parameters
+        ----------
+        l_cha : list of str
+            Original EEG channel labels, in signal column order.
+        l_cha_supported : list of str
+            All positions supported by the model. Output labels retain the
+            spelling supplied here, not necessarily their uppercase aliases.
+
+        Attributes
+        ----------
+        l_cha_adapted : list of str
+            Selected supported labels, in original channel order.
+        forward_matrix, backward_matrix : NDArray
+            Square matrices with target channels in rows. For channels-last
+            signals, apply their transpose on the right.
+        assignment_distance_deg : NDArray
+            Angular displacement for each original channel.
+        idx_cha_to_interpolate : NDArray
+            Indices of channels that change physical position.
+        """
+        original = list(l_cha)
+        supported = list(l_cha_supported)
+        src = self._positions(original)
+        pool = self._positions(supported)
+        n = len(src)
+        if n > len(pool):
+            raise ValueError('Not enough supported positions for unique assignment.')
+        distance = np.degrees(np.arccos(np.clip(src @ pool.T, -1., 1.)))
+        same = np.linalg.norm(src[:, None] - pool[None, :], axis=-1) < 1e-7
+        distance[same] = 0.
+        # Reserve shared physical positions before assigning remaining channels.
+        fixed, fixed_targets = np.where(same)
+        assignment = np.full(n, -1, dtype=int)
+        assignment[fixed] = fixed_targets
+        moved = np.flatnonzero(assignment < 0)
+        available = np.setdiff1d(np.arange(len(pool)), fixed_targets)
+        if len(moved):
+            if n < 2:
+                raise ValueError('Spatial interpolation requires at least two channels.')
+            cost = distance[np.ix_(moved, available)].copy()
+            if self.max_distance_deg is not None:
+                cost[cost > self.max_distance_deg] = np.inf
+            try:
+                rows, cols = linear_sum_assignment(cost)
+            except ValueError as exc:
+                raise ValueError('No unique assignment within the distance limit.') from exc
+            assignment[moved[rows]] = available[cols]
+        target = pool[assignment]
+        forward = np.eye(n)
+        backward = np.eye(n)
+        if len(moved):
+            forward[moved] = self._weights(src, target[moved])
+            backward[moved] = self._weights(target, src[moved])
+        self.l_cha = original
+        self.l_cha_adapted = [supported[i] for i in assignment]
+        self.assignment_distance_deg = distance[np.arange(n), assignment]
+        self.idx_cha_to_interpolate = moved
+        self.forward_matrix = forward.astype(self.dtype)
+        self.backward_matrix = backward.astype(self.dtype)
+        self.is_fitted = True
+
+    def _apply(self, signal: NDArray, matrix: NDArray) -> NDArray:
+        arr = np.asarray(signal)
+        if arr.ndim not in (2, 3) or arr.shape[-1] != len(self.l_cha):
+            raise ValueError('Expected (samples, channels) or '
+                             '(segments, samples, channels) matching the montage.')
+        if not np.issubdtype(arr.dtype, np.number) or np.iscomplexobj(arr):
+            raise ValueError('Expected real numeric EEG data.')
+        idx = self.idx_cha_to_interpolate
+        if not len(idx):
+            return arr.copy()
+        out = arr.astype(np.result_type(arr.dtype, self.dtype), copy=True)
+        out[..., idx] = arr @ matrix[idx].T
+        return out
+
+    def transform(self, signal: NDArray) -> NDArray:
+        """Interpolate EEG to the selected supported montage."""
+        if not self.is_fitted:
+            raise ValueError('Interpolator must be fitted first.')
+        return self._apply(signal, self.forward_matrix)
+
+    def inverse_transform(self, signal: NDArray) -> NDArray:
+        """Interpolate a signal or correction back to the original montage.
+
+        This is a spatial interpolation, not the algebraic inverse of transform.
+        """
+        if not self.is_fitted:
+            raise ValueError('Interpolator must be fitted first.')
+        return self._apply(signal, self.backward_matrix)
