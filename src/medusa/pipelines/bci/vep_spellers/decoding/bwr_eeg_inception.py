@@ -832,7 +832,8 @@ class BWREEGInceptionPipeline(TorchPipeline):
         scored as :meth:`predict` scores it (at its own raster latency,
         when the ``raster_scan_fraction`` setting is on), and the shift
         where the mean target score is highest wins. A tie keeps the candidate closest to
-        the centre.
+        the centre. Only the targets are scored, so each candidate shift takes one scoring
+        pass, whatever the commands' positions on the screen.
 
         Knowing the targets is what lets the search go wide. :meth:`predict`'s label-free
         search must stay within half the spacing between two commands' codes, because a
@@ -896,6 +897,10 @@ class BWREEGInceptionPipeline(TorchPipeline):
                     f"of every trial (speller_data.spell_target). Without targets, use "
                     f"predict's time-shift search.")
             target_col[int(trial)] = sd.command_uids.index(str(spell_target[trial]))
+        # Raster latency of each cycle's own target, in seconds. Only the targets' scores
+        # are read, so every cycle is cut once, at its target's latency: one scoring pass
+        # per candidate shift, however many raster latencies the commands have
+        target_latency = np.array([latencies[target_col[int(trial)]] for trial in trial_idx])
 
         # Candidate shifts: whole samples from the centre at the recording's own rate,
         # ascending, so the centre is always one of them
@@ -907,9 +912,11 @@ class BWREEGInceptionPipeline(TorchPipeline):
         filtered_signal = self._filtered_signal(signal, self.cfg)
         target_scores = np.zeros(len(candidate_shifts))
         for i, time_shift in enumerate(candidate_shifts):
-            cmd_scores = self._shifted_command_scores(
-                filtered_signal, sd, onsets, trial_idx, cycle_idx, code_idx,
-                time_shift, latencies)
+            # Only each trial's target column is valid: the other commands are not scored
+            # at their own raster latency
+            cmd_scores = self._command_scores(
+                filtered_signal, sd, onsets + time_shift + target_latency,
+                trial_idx, cycle_idx, code_idx)
             # The scores are cumulative: a trial's last row holds all its cycles
             trial_scores = [cmd_scores[rows[-1], target_col[trial]]
                             for trial, rows in _trial_cycle_order(trial_idx, cycle_idx)]

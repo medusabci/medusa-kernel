@@ -37,6 +37,8 @@ SCAN_FRACTION = 0.95
 GRID = {"0": (0.25, 0.25), "1": (0.75, 0.25), "2": (0.25, 0.75), "3": (0.75, 0.75)}
 #: A single command at the centre, like a calibration run.
 CENTRE = {"0": (0.5, 0.5)}
+#: Four commands at four screen heights, not on a grid: four raster latencies.
+SCATTERED = {"0": (0.50, 0.10), "1": (0.20, 0.40), "2": (0.80, 0.55), "3": (0.45, 0.90)}
 
 
 def _recording(factory, spell_target, positions=GRID, seed=0):
@@ -119,6 +121,16 @@ class _RandomClassifier:
         return np.column_stack([1 - p, p])
 
 
+class _SegmentClassifier:
+    """Stands in for the trained network: a frame's probability comes from its segment,
+    so the scores change with the onsets the segments are cut at."""
+    classes_ = np.array([0, 1])
+
+    def predict_proba(self, X):
+        p = 1 / (1 + np.exp(-np.asarray(X)[:, 0, 0]))
+        return np.column_stack([1 - p, p])
+
+
 # --------------------------------------------------------------------------- #
 # fit
 # --------------------------------------------------------------------------- #
@@ -186,6 +198,51 @@ def test_estimate_finds_the_targets_shift_without_the_raster_latency(
     # Every candidate, one sample apart and ascending, with the target's score at it
     np.testing.assert_allclose(candidate_shifts, np.arange(-4, 5) / FS)
     np.testing.assert_allclose(target_scores, 1.0 - np.abs(candidate_shifts - 2 / FS))
+
+
+def test_estimate_scores_each_target_as_predict_does(cvep_recording_factory, cvep_channels):
+    # Three targets at three raster latencies. estimate_time_shift cuts every cycle once,
+    # at its own target's latency. predict's scoring runs one pass per raster latency.
+    # Both must give the same target scores.
+    recording = _recording(cvep_recording_factory, ["0", "3", "1"], positions=SCATTERED)
+    pipe = _pipeline(cvep_channels, raster_scan_fraction=SCAN_FRACTION)
+    pipe.clf = _SegmentClassifier()
+    pipe._fitted = True
+    sd = recording.experiment
+    onsets, trial_idx, cycle_idx, code_idx = cycle_arrays(recording.events)
+    latencies = _latencies(recording, SCAN_FRACTION)
+    assert len(np.unique(latencies)) == 4
+    passes = []
+    real_command_scores = pipe._command_scores
+
+    def counting_command_scores(*args):
+        passes.append(1)
+        return real_command_scores(*args)
+
+    pipe._command_scores = counting_command_scores
+
+    # The shifts are all positive, so every segment of the first cycle stays inside the
+    # recording
+    _, candidate_shifts, target_scores = pipe.estimate_time_shift(
+        recording, max_time_shift=2 / FS, center_time_shift=3 / FS)
+
+    assert len(passes) == len(candidate_shifts)         # one scoring pass per candidate
+
+    filtered_signal = pipe._filtered_signal(recording.signals[pipe.cfg["signal_key"]],
+                                            pipe.cfg)
+    expected_scores = []
+    for time_shift in candidate_shifts:
+        cmd_scores = pipe._shifted_command_scores(
+            filtered_signal, sd, onsets, trial_idx, cycle_idx, code_idx, time_shift,
+            latencies)
+        trial_scores = []
+        for trial in np.unique(trial_idx):
+            last_row = np.flatnonzero(trial_idx == trial)[-1]   # cumulative scores
+            target = sd.command_uids.index(sd.spell_target[trial])
+            trial_scores.append(cmd_scores[last_row, target])
+        expected_scores.append(np.mean(trial_scores))
+    assert np.ptp(expected_scores) > 0                  # the scores do change with the shift
+    np.testing.assert_allclose(target_scores, expected_scores)
 
 
 def test_estimate_works_with_a_single_command(cvep_recording_factory, cvep_channels):
@@ -258,8 +315,9 @@ def test_a_recording_is_filtered_once(cvep_recording_factory, cvep_channels, mon
 
     monkeypatch.setattr(bwr_eeg_inception, "apply_notch_and_filterbank", counting_filter)
 
-    # 5 candidate shifts x 2 screen rows = 10 scoring passes. The shifts are all
-    # positive, so every segment of the first cycle stays inside the recording.
+    # predict runs 5 candidate shifts x 2 raster latencies = 10 scoring passes,
+    # estimate_time_shift 5. The shifts are all positive, so every segment of the first
+    # cycle stays inside the recording.
     getattr(pipe, method)(recording, max_time_shift=2 / FS, center_time_shift=3 / FS)
 
     assert len(calls) == 1
