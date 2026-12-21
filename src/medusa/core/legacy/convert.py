@@ -136,7 +136,7 @@ def recorder_recording_to_v2(legacy_recording, *, task="rest", subject=None,
     Conditions are logged as a **start mark and an end mark that share the same label**,
     so by default consecutive same-label condition marks are paired into a single event
     whose ``duration`` spans the block (e.g. one 300-s ``eyes-closed`` event). A mark left
-    without a same-label partner is emitted as an instantaneous event (``duration`` 0)
+    without a same-label partner extends to the last EEG sample (at least zero seconds)
     with a warning. Discrete events are always instantaneous. Set ``pair_conditions`` to
     ``False`` to emit every condition mark instantaneously instead.
 
@@ -248,7 +248,7 @@ def _pair_condition_marks(points, pair_conditions, final_timestamp):
 
     With ``pair_conditions``, consecutive time-ordered marks that share a label are
     read as a block ``(start, end)`` and collapse to one row of ``duration = end -
-    start``; a mark with no same-label successor stays instantaneous (``duration`` 0)
+    start``; a mark with no same-label successor extends to the last sample
     and warns. Without it, every mark is instantaneous.
     """
     pts = sorted(points, key=lambda p: p[1])
@@ -264,7 +264,7 @@ def _pair_condition_marks(points, pair_conditions, final_timestamp):
             warnings.warn(
                 f"condition mark {lab!r} at t={start:.3f} has no matching end mark; "
                 f"emitting it as its duration reaches the end of the recording.")
-            rows.append((lab, start, final_timestamp))
+            rows.append((lab, start, max(0.0, final_timestamp - start)))
             i += 1
     return rows
 
