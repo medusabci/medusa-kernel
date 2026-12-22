@@ -6298,6 +6298,12 @@ model (see <strong>Legacy compatibility</strong> under <em>Added</em> below).</p
   to commands. Motor imagery and neurofeedback have their own packages
   (<code>motor_decoding</code>, <code>neurofeedback</code>).</li>
 <li><code>SettingsTree</code> configuration is now JSON-only.</li>
+<li><code>medusa.graph.degree</code> returns the standard node strength (the sum of each
+  node's weights; in + out for directed graphs). For symmetric matrices 1.x
+  returned half of it. As a result, <code>participation_coefficient</code> now stays in
+  [0, 1], nodal <code>density</code> is the degree divided by its largest possible value,
+  and the <code>strength</code> feature of <code>ConnectivityNFTPipeline</code> doubles. An
+  anti-symmetric matrix is now read as a directed graph.</li>
 </ul>
 <h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">&para;</a></h3>
 <ul>
