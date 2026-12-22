@@ -26,7 +26,7 @@ def __divergency(W: NDArray) -> float:
     ind = np.argwhere(np.triu(np.ones((N, N)), k=1))
     W_wei = np.sum(W[ind[:, 0], ind[:, 1]])  # Tri Up indices
 
-    if not W.all() == 0:
+    if W_wei > 0:
         p = W[ind[:, 0], ind[:, 1]] / W_wei  # Weights normalising
 
         p_sort = np.sort(p, axis=0)[::-1]  # Weight sorting (descending)
@@ -64,7 +64,7 @@ def __graph_entropy(W: NDArray) -> float:
     ind = np.argwhere(np.triu(np.ones((N, N)), k=1))
     W_wei = np.sum(W[ind[:, 0], ind[:, 1]])  # Tri Up indices
 
-    if not W.all() == 0:
+    if W_wei > 0:
         p = W[ind[:, 0], ind[:, 1]] / W_wei  # Weights normalising
 
         H = -1 * np.sum(p[p > 0] * np.log2(p[p > 0]))  # Shannon entropy
