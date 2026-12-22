@@ -51,7 +51,6 @@ from medusa.signal.spatial_filtering import (
     car,
 )
 from medusa.signal.transforms import (
-    cross_cwt,
     cwt_spectrogram,
     fourier_spectrogram,
     hilbert,
@@ -91,7 +90,6 @@ __all__ = [
     "normalize_psd",
     "fourier_spectrogram",
     "cwt_spectrogram",
-    "cross_cwt",
     # Synthetic generators
     "SignalGenerator",
     "SinusoidalSignalGenerator",

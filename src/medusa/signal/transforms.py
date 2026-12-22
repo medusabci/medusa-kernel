@@ -1,4 +1,3 @@
-import warnings
 from typing import Literal
 
 import numpy as np
@@ -17,7 +16,6 @@ __all__ = [
     "normalize_psd",
     "fourier_spectrogram",
     "cwt_spectrogram",
-    "cross_cwt",
 ]
 
 
@@ -408,125 +406,3 @@ def cwt_spectrogram(
         frequencies[freq_mask],
         coif,
     )
-
-def cross_cwt(
-    signal1: NDArray,
-    signal2: NDArray,
-    fs: float,
-    mode: Literal['spectrogram', 'phase'] | None = 'spectrogram',
-    filters_per_octave: int = 5,
-    center_frequency: float = 1,
-    bandwidth_frequency: float = 1.5,
-    smooth: bool = True,
-    smooth_sigma: float = 2,
-) -> tuple[NDArray, NDArray, NDArray, NDArray]:
-    """Cross Wavelet Transform of two signals via complex Morlet wavelets.
-
-    .. deprecated:: 2.0
-        The current 1-D × 1-D contract and 2-D output do not fit the K9.B
-        signal-shape conventions; the meaning of "channels" for a cross-
-        spectrogram between two multi-channel signals (pairwise vs full
-        outer-product) is also an unresolved design question. The function
-        will be revised in a future release with a possibly incompatible
-        signature. New code should treat its API as unstable.
-
-    Implementation based on https://gist.github.com/MiguelonGonzalezParameters
-
-    Parameters
-    ----------
-    signal1
-        (n_samples,). First one-channel signal.
-    signal2
-        (n_samples,). Second one-channel signal.
-    fs
-        Sampling frequency of the signal in Hz.
-    mode
-        Choose the desired result. ``'spectrogram'`` returns the cross
-        spectrogram between both signals while ``'phase'`` returns the cross
-        phase. ``None`` is treated as ``'spectrogram'``.
-    filters_per_octave
-        Number of filters used to compute the CWT.
-    center_frequency
-        Center frequency used to compute the CWT using Morlet wavelets.
-    bandwidth_frequency
-        Band width used to compute the CWT using Morlet wavelets.
-    smooth
-        Define if a gaussian filter is used to smooth the final result.
-    smooth_sigma
-        Sigma value used for the gaussian filter if ``smooth`` is True.
-
-    Returns
-    -------
-    power : numpy.ndarray
-        (n_frequencies, n_samples). Spectrogram of the signal.
-    times : numpy.ndarray
-        (n_samples,). Time stamps.
-    frequencies : numpy.ndarray
-        (n_frequencies,). Frequency values; the maximum value is ``fs / 2``.
-    coif : numpy.ndarray
-        (n_samples,). Cone-of-influence values.
-
-    Raises
-    ------
-    ValueError
-        If either signal has more than one channel, or the two signals differ
-        in length.
-    """
-    warnings.warn(
-        "cross_cwt is deprecated and pending API revision in a future "
-        "release: the 1-D × 1-D contract and 2-D output do not fit the "
-        "K9.B signal-shape conventions, and the channel-pairing semantics "
-        "for the multi-channel case are unresolved. The function still "
-        "works for now but its signature may change.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-
-    # Check errors
-    signal1 = signal1.squeeze()
-    if len(signal1.shape) > 1:
-        raise ValueError("Signal 1 Error: Only one-channel signals are supported.")
-
-    signal2 = signal2.squeeze()
-    if len(signal2.shape) > 1:
-        raise ValueError("Signal 2 Error: Only one-channel signals are supported.")
-
-    if not (len(signal1) == len(signal2)):
-        raise ValueError("Signals must have the same length")
-
-    if mode is None:
-        mode = 'spectrogram'
-
-    N = len(signal1)
-    dt = 1.0 / fs
-    times = np.arange(N) * dt
-
-
-    scales = __compute_scales(N,filters_per_octave)
-
-    c1, _ = pywt.cwt(signal1, scales,
-                        f'cmor{bandwidth_frequency}-{center_frequency}')
-    c2, _ = pywt.cwt(signal2, scales,
-                        f'cmor{bandwidth_frequency}-{center_frequency}')
-
-    result = c1 * np.conj(c2)
-    frequencies = pywt.scale2frequency(
-        f'cmor{bandwidth_frequency}-{center_frequency}', scales) / dt
-
-
-    if mode == 'spectrogram':
-        result = np.abs(result)
-    elif mode == 'phase':
-        result = np.angle(result)
-
-    if smooth:
-        result = ndimage.gaussian_filter(result, sigma=smooth_sigma)
-
-    coif = __cone_of_influency(center_frequency, N, fs)
-
-    return result[frequencies<=0.5*fs], times, frequencies[frequencies<=0.5*fs],\
-        coif
-
-
-
-

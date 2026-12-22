@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import warnings
-
 import numpy as np
 import pytest
 
@@ -138,21 +136,4 @@ class TestCwtSpectrogram:
             np.testing.assert_allclose(
                 power_multi[:, :, :, c], power_single[:, :, :, 0]
             )
-
-
-# ---------------------------------------------------------------------------
-# cross_cwt: deprecation warning is fired (K9 deferred function)
-# ---------------------------------------------------------------------------
-
-
-def test_cross_cwt_emits_deprecation_warning():
-    rng = np.random.default_rng(7)
-    s1 = rng.standard_normal(256)
-    s2 = rng.standard_normal(256)
-    with warnings.catch_warnings(record=True) as captured:
-        warnings.simplefilter("always", DeprecationWarning)
-        transforms.cross_cwt(s1, s2, fs=128.0, smooth=False)
-    assert any(
-        issubclass(w.category, DeprecationWarning) for w in captured
-    )
 

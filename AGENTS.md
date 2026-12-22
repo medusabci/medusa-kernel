@@ -586,8 +586,6 @@ accepted inbound = outbound under the same license. See `LICENSE` and `NOTICE`.
 - **Low gates.** The coverage gate is 15 % while real coverage is about 50 %
   (TODO.md K16). `pyproject.toml` ignores `A` / `ANN` outside the blocking layers,
   and the backbones still use names such as `n_cha` (K17).
-- **`signal.transforms.cross_cwt` takes only 1-D signals** (K20).
-- **`core/dataset.py` is a leftover** 1.x `Dataset` that nothing imports (K21).
 
 ---
 

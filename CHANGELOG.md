@@ -40,8 +40,8 @@ model (see **Legacy compatibility** under *Added* below).
   stateful transforms follow the scikit-learn `fit` / `transform` convention.
 - **Pipelines** restructured: VEP spellers live under
   `medusa.pipelines.bci.vep_spellers` with a two-layer design — a
-  `DecodingPipeline` that scores EEG and a `VEPCommandDecoder` that maps scores
-  to commands. Motor imagery and neurofeedback have their own packages
+  `DecodingPipeline` that scores EEG and a `select_commands` function that maps
+  scores to commands. Motor imagery and neurofeedback have their own packages
   (`motor_decoding`, `neurofeedback`).
 - `SettingsTree` configuration is now JSON-only.
 - `medusa.graph.degree` returns the standard node strength (the sum of each
@@ -58,6 +58,10 @@ model (see **Legacy compatibility** under *Added* below).
   types (EEG + EOG + TRIG …) in one stream.
 - Dataset containers and BIDS **dataset** I/O: the kernel stays BIDS-*aligned*
   at the single-recording level; dataset assembly moves to a separate tool.
+- `cross_cwt` (1.x `medusa.transforms.cross_cwt`). Its magnitude is not
+  normalized, so it is large wherever both signals have high power, coupled or
+  not, and its `'phase'` mode smoothed the wrapped angle, which gave wrong
+  values near ±π. `cwt_spectrogram` is unchanged.
 
 ### Fixed
 

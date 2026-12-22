@@ -16,7 +16,7 @@ IDs start at K11 (K1–K10 were an earlier plan).
 | K17 | Widen the quality gates | Medium | High | Pending |
 | K18 | `TRCAPipeline` for VEP spellers | Medium | Medium | Pending |
 | K19 | Analysis modules for `vep_spellers` and `neurofeedback` | Medium | Medium | Pending |
-| K20 | `cross_cwt` to the TFR shape contract | Low | Medium | Pending |
+| K20 | Remove `cross_cwt` | Low | Low | Done |
 | K21 | Remove leftover files | Low | Low | Done |
 | K22 | Release setup | High | Low | Pending (external) |
 | K23 | Migrate ecosystem consumers to 2.0 | High | High | Pending |
@@ -166,19 +166,24 @@ class, no persistence, no matplotlib).
 
 ---
 
-## K20 — `cross_cwt` to the TFR shape contract
+## K20 — Remove `cross_cwt`
 
 **Problem**
-`cross_cwt` accepts only 1-D signals, while `cwt_spectrogram` already returns
-`(n_segments, n_frequencies, n_times, n_channels)`.
+`signal.transforms.cross_cwt` did not follow the signal shape contract (1-D in,
+2-D out) and warned that its API would change. Nothing in the workspace called
+it. Its magnitude is not normalized, so analyses report wavelet coherence
+instead, and its `'phase'` mode smoothed the wrapped angle, which gave wrong
+values near ±π.
 
 **Proposed solution**
-Accept `(n_segments, n_samples, n_channels)` pairs via `check_data_dims`, loop over
-segments × channels, and return the 4-D TFR (squeezed back for 2-D input).
+Remove it in 2.0 instead of porting it to the 4-D shape. Wavelet coherence can be
+added later as a connectivity metric (see Ideas).
 
 **Required changes**
-- [ ] `signal/transforms.py`: `cross_cwt` and its docstring.
-- [ ] Tests in `tests/signal/test_transforms.py`.
+- [x] `signal/transforms.py` and `signal/__init__.py`: remove the function and its
+  exports.
+- [x] `tests/signal/test_transforms.py`: remove its deprecation-warning test.
+- [x] `CHANGELOG.md`: a *Removed* entry.
 
 ---
 
@@ -241,7 +246,7 @@ release.
 
 **Problem**
 2.0 breaks every consumer:
-- medusa-platform: pipelines move to `DecodingPipeline` / `VEPCommandDecoder`, the
+- medusa-platform: pipelines move to `DecodingPipeline` / `select_commands`, the
   `SettingsTree` API is new, and `TimeViewer` is split into `TimeLineViewer` /
   `TimeHeatmapViewer`.
 - medusa-analyzer, medusa-tutorials, medusa-docs: import rewrites.
@@ -266,6 +271,9 @@ Each needs a problem statement before it becomes an entry.
 - `core/data`: lazy out-of-RAM HDF5 reads, resume-append, a one-shot path for
   non-`Signal` arrays, per-stream buffer size, several coordinate systems.
 - `signal`: a NumPy-vectorised multiscale median for LZC.
+- `signal/metrics/connectivity`: wavelet coherence (time–frequency connectivity
+  between channel pairs), built on the complex CWT coefficients that
+  `cwt_spectrogram` computes. It would replace the removed `cross_cwt` (K20).
 - `graph`: split into `metrics/<family>/` + operations once there are more
   operations.
 - `ml`: `TorchRegressor` + an MSE task; a self-supervised task; Hugging Face Hub
