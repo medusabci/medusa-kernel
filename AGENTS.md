@@ -584,8 +584,11 @@ accepted inbound = outbound under the same license. See `LICENSE` and `NOTICE`.
 - **The macOS CI job sometimes gets no runner.** It is cancelled after about 15
   minutes ("not acquired"). That is GitHub capacity, not a test failure: re-run it.
 - **Low gates.** The coverage gate is 15 % while real coverage is about 50 %
-  (TODO.md K16). `pyproject.toml` ignores `A` / `ANN` outside the blocking layers,
-  and the backbones still use names such as `n_cha` (K17).
+  (TODO.md K16). `pyproject.toml` ignores `A` / `ANN` outside the blocking layers
+  (K17).
+- **Names are not uniform yet.** One concept can have several names (`n_cha`,
+  `ncha`, `n_channels`) and one name several meanings (`window`); §5.1 covers only
+  part of the package (TODO.md K24).
 
 ---
 

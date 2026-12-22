@@ -20,6 +20,7 @@ IDs start at K11 (K1–K10 were an earlier plan).
 | K21 | Remove leftover files | Low | Low | Done |
 | K22 | Release setup | High | Low | Pending (external) |
 | K23 | Migrate ecosystem consumers to 2.0 | High | High | Pending |
+| K24 | One naming convention across the package | High | High | Agreed |
 
 ---
 
@@ -114,8 +115,9 @@ ignores (2026-12-22):
 | `plots` | 107 | 0 |
 | `pipelines` | 78 | 125 |
 
-The backbones also break the naming rules of `AGENTS.md` §5.1 (for example
-`n_cha` instead of `n_channels`), which ruff does not check.
+Also, 17 source files start with a UTF-8 byte-order mark and the others do not.
+
+These fixes change no public name, so K17 does not block 2.0.0. Naming is K24.
 
 **Proposed solution**
 Make one layer blocking at a time, cheapest first.
@@ -124,8 +126,10 @@ Make one layer blocking at a time, cheapest first.
 - [ ] Per layer (`plots` → `pipelines` → `ml` → `core` → `widgets`): fix the
   findings, remove its per-file ignore, add it to the blocking step.
 - [ ] Once the repo is clean, drop `continue-on-error` from the advisory step.
-- [ ] `ml/torch_models/backbones/`: rename arguments to the §5.1 names
-  (`n_cha` → `n_channels`, …); update the pipelines that build backbones.
+- [ ] Remove the byte-order mark from the 17 files.
+
+**Dependencies**
+- K24 first: its renames rewrite the same signatures that the `ANN` fixes annotate.
 
 ---
 
@@ -262,6 +266,138 @@ This touches three or more repos, so the umbrella entry belongs in the root
 
 **Dependencies**
 - K22: a published 2.0 (or a release candidate) to pin against.
+
+---
+
+## K24 — One naming convention across the package
+
+**Problem**
+The same concept has several names, and names are built in different ways, so
+the API cannot be guessed without the docs. A survey of the public signatures,
+attributes and settings keys (2026-12-22, `core/legacy/` excluded) found:
+- **Synonyms for one concept.**
+  - Channel labels: `cha_labels`, `ch_labels`, `ch_names`, `channel_names`, `l_cha`.
+  - Channel count: `n_channels`, `n_cha`, `ncha`, `in_channels`.
+  - Random seed: `seed`, `random_state`, `rng`.
+  - Learning rate: `lr`, `learning_rate`. Dropout: `drop_prob`, `dropout_rate`.
+  - Frequency interval: `band`, `freq_range`, `psd_freq_range`, `norm_range`.
+  - Others: `recording` / `rec`; a segmented array `signal` / `data` / `epochs` /
+    `segments`; an adjacency matrix `W` (`graph/`) / `adjacency` (`plots/`).
+- **One name for several concepts.**
+  - `window` is a taper name (`power_spectral_density`), a `(start, end)`
+    interval in seconds (`motor_decoding.analysis`) and a smoothing length (ERP
+    viewer).
+  - `segment` is the array axis everywhere except in `power_spectral_density`,
+    where it is a fraction of `n_samples`.
+- **Units in three styles**: `w_segment_t`, `baseline_t` (seconds), `scales_ms`
+  (milliseconds), `temp_scales_samples` (samples).
+- **Abbreviations**: `cha`, `chs`, `cmd`, `cmmds`, `samp`, `temp`, `filt`,
+  `dil`, `inc`, `sel`, `pol`, `interp`, `clf`, `lp`, … A prototype of the check
+  below flags 76 parameter names (226 places), 41 attributes (86) and 17 settings
+  keys.
+- **Mixed patterns.**
+  - Display toggles: `show_labels` next to `legend`, `colorbar`, `contour`.
+  - Fitted state: `classes_` next to `mixing_matrix` and `patterns`;
+    `is_fitted` next to `is_fit`.
+  - Classes: `BidsInfo` next to `BWRLDAPipeline`; the class `GOLD_CODES`.
+  - Plot pairs: `plot_topography` / `TopographicPlot`, `plot_timeline` /
+    `TimeLinePlot`.
+  - Exceptions: `TorchNotInstalled` and `ChannelNotFound` have no `Error` suffix.
+  - Modules: `graph/betweeenness_centrality.py` (a typo) defines `betweenness`.
+- **`AGENTS.md` §5.1 covers only 10 concepts and contradicts itself.** It
+  prescribes `filt_method` (an abbreviation). It also says no function takes a
+  list of bands, but the TM settings builders take `bands`.
+
+Settings keys, `SpellerData` fields and events columns are stored in files, so a
+rename after 2.0.0 breaks saved pipelines and recordings.
+
+**Proposed solution**
+Write the convention once, as rules plus a vocabulary. Apply it to the whole
+package before 2.0.0, and enforce it in CI.
+
+Rules (how a name is built):
+1. Full English words in `snake_case`. Abbreviations come only from a closed
+   list: `fs`, `n_`, `idx`, and method acronyms (`psd`, `cwt`, `erp`, `ica`,
+   `csp`, `cca`, `trca`, `lda`, `car`, `itr`, `bwr`, `tm`, `nft`, `ssvep`,
+   `cvep`).
+2. Names are `<object>_<property>`: `channel_labels`, `sensor_color`,
+   `trace_width`, `baseline_window`. Only three prefixes exist: `n_` (a count),
+   `is_` / `has_` (a state) and `show_` (a display toggle). So `legend`,
+   `colorbar`, `contour` and `label_axes` become `show_legend`,
+   `show_colorbar`, `show_contour` and `show_axis_labels`.
+3. Singular for one item, plural for a collection: `band` / `bands`,
+   `channel_idx` / `channel_idxs`.
+4. Time is in seconds, frequency in Hz and angles in degrees; the unit never
+   appears in the name. A length measured in samples ends in `_samples`.
+5. Intervals:
+   - a `(start, end)` time interval is `<what>_window` (never bare `window`);
+   - a frequency interval is `band` or `<what>_band`;
+   - a value interval is `<what>_range`.
+6. Choices:
+   - an algorithm is `method` or `<thing>_method`;
+   - a kind is `<thing>_type`;
+   - a layout is `<thing>_format`;
+   - an appearance is `<element>_style`.
+
+   There is no bare `mode`.
+7. A concept has one name everywhere it appears: parameter, attribute, settings
+   key, events column and docstring.
+8. Fitted state ends in `_`, as in scikit-learn, and `is_fitted` reports it.
+   This includes the `signal/` estimators (`CSP`, `ICA`, `CCA`, `TRCA`).
+9. Classes:
+   - CapWords, with acronyms in capitals (`BIDSInfo`);
+   - a suffix for the role: `Pipeline`, `Filter`, `Plot`,
+     `Viewer` / `Window` / `Widget`, `Generator`, `Classifier`, `Task`, `Block`;
+   - exceptions end in `Error`.
+10. Functions:
+    - a noun for what they return (metrics, transforms, `<preset>_settings`);
+    - a verb first for an action (`segment_signal`, `select_commands`);
+    - `plot_<stem>` pairs with `<Stem>Plot`;
+    - a module is named after its main function.
+
+Vocabulary choices:
+- A random seed is `random_state` (an int or a `numpy.random.Generator`), as in
+  scikit-learn. It replaces `seed` and `rng`.
+- The input of `graph/` functions is `adjacency`, as in `plots/`. It replaces `W`.
+
+Kept as they are:
+- Names fixed by a third-party protocol: `X` and `y` in scikit-learn
+  estimators, `forward(x)` and `batch_idx` in torch / Lightning, and Qt overrides
+  such as `eventFilter`.
+- Names passed straight to Matplotlib: `ax`, `cmap`, `clim`, `alpha`, `dpi`.
+
+Enforcement:
+- `tests/test_naming.py` reads the source with `ast`, so it also checks the torch
+  modules in CI (which has no torch). It fails on a banned name or word in a
+  public signature, a public attribute or a settings key, and its message names
+  the replacement.
+- ruff `N` (pep8-naming) in the blocking step, without `N806` (local
+  variables), and with the protocol names allowed: 70 findings today.
+
+**Required changes**
+- [ ] `AGENTS.md` §5.1: replace the table with the rules and a vocabulary table
+  (one row per concept: name, type, unit, never).
+- [ ] `tests/test_naming.py`, starting with a list of today's violations. It fails
+  on a new violation and on a listed one that is already fixed, so the list only
+  shrinks and CI stays green during the renames.
+- [ ] ruff `N`: add each layer to the blocking step of `tests.yml` once it is
+  clean, as for `A` / `ANN`.
+- [ ] Rename one layer per commit until the check passes: `core` → `signal` →
+  `graph` → `stimulation_hardware` → `ml` → `pipelines` (settings keys too) →
+  `plots` → `widgets`.
+  - In `ml/`, the backbones: `n_cha` / `ncha` / `in_channels` → `n_channels`,
+    `input_samples` → `n_samples`.
+  - Update the pipelines that build backbones.
+- [ ] `core/legacy/convert.py`: write the new settings keys and `SpellerData`
+  fields.
+- [ ] `tests/`, `examples/` and the `docs/tutorials/` notebooks. Run every example
+  and notebook once, because the docs build does not execute them.
+- [ ] `CHANGELOG.md`: one *Changed* entry with the rename table.
+
+**Dependencies**
+- Before K22 (the 2.0.0 release): after it, renames break saved files.
+- Before K23: consumers migrate once, to the final names.
+- Before K17: both touch the same signatures.
 
 ---
 
