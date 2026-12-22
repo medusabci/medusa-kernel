@@ -11,13 +11,13 @@ IDs start at K11 (K1–K10 were an earlier plan).
 | ID | Title | Impact | Effort | Status |
 |----|-------|--------|--------|--------|
 | K11 | Get CI green on `2.0` | High | Low | Done |
-| K14 | Bring `AGENTS.md` up to date | Medium | Medium | In progress (user) |
+| K14 | Bring `AGENTS.md` up to date | Medium | Medium | Done |
 | K16 | Test coverage: close the gaps, raise the CI gate | High | Medium | Pending |
 | K17 | Widen the quality gates | Medium | High | Pending |
 | K18 | `TRCAPipeline` for VEP spellers | Medium | Medium | Pending |
 | K19 | Analysis modules for `vep_spellers` and `neurofeedback` | Medium | Medium | Pending |
 | K20 | `cross_cwt` to the TFR shape contract | Low | Medium | Pending |
-| K21 | Remove leftover files | Low | Low | Pending (user) |
+| K21 | Remove leftover files | Low | Low | Done |
 | K22 | Release setup | High | Low | Pending (external) |
 | K23 | Migrate ecosystem consumers to 2.0 | High | High | Pending |
 
@@ -67,7 +67,7 @@ Restructure `AGENTS.md` to the template, describe the current state of
 - [x] Stale references: `CommandDecoder` in `pipelines/base.py` (Layer 2 is
   `select_commands`); K9 entries in `docs/contributing.md`, `pyproject.toml`
   and `tests.yml`.
-- [ ] The user deletes `src/medusa/pipelines/TODO.md` (its open items are K18 and
+- [x] The user deletes `src/medusa/pipelines/TODO.md` (its open items are K18 and
   K19).
 
 ---
@@ -197,9 +197,12 @@ Leftovers from the 2.0 refactor:
 The user deletes them.
 
 **Required changes**
-- [ ] Delete the files above.
-- [ ] `git worktree remove .claude/worktrees/wf_b8977945-f80-5`, then delete the
-  branch `worktree-wf_b8977945-f80-5`.
+- [x] Delete the files above.
+- [x] `git worktree remove --force .claude/worktrees/wf_b8977945-f80-5`, then
+  `git branch -d worktree-wf_b8977945-f80-5`. `--force` is needed: the worktree has
+  8 modified files, all superseded (the `bwr_command_scores_corr` rename is in
+  `2.0`) or rejected (the fractional template-lag experiment). Its commit
+  `9035cb7` is already in `2.0`.
 
 ---
 
