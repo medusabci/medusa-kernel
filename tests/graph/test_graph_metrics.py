@@ -12,6 +12,7 @@ from medusa.graph import (
     assortativity,
     betweenness,
     clustering_coefficient,
+    degree,
     density,
     efficiency,
     eigen_centrality,
@@ -106,9 +107,56 @@ def test_clustering_and_transitivity():
     assert transitivity(complete(4)) == pytest.approx(1.0)
 
 
-def test_global_density():
-    assert density(complete(4))[0] == pytest.approx(1.0)
-    assert density(path(3))[0] == pytest.approx(2 / 3)          # 2 of 3 edges
+def directed_cycle(n: int) -> np.ndarray:
+    """Edges i -> i+1 (mod n): neither symmetric nor triangular."""
+    W = np.zeros((n, n))
+    for i in range(n):
+        W[i, (i + 1) % n] = 1.0
+    return W
+
+
+def test_degree_is_the_textbook_strength():
+    np.testing.assert_allclose(degree(complete(3)), [2.0, 2.0, 2.0])
+    np.testing.assert_allclose(degree(path(3)), [1.0, 2.0, 1.0])
+    W = np.array([[0.0, 1.0, 2.0],
+                  [1.0, 0.0, 1.0],
+                  [2.0, 1.0, 0.0]])
+    np.testing.assert_allclose(degree(W), [3.0, 2.0, 3.0])
+
+
+def test_degree_ignores_self_loops():
+    np.testing.assert_allclose(degree(path(3) + 5 * np.eye(3)), [1.0, 2.0, 1.0])
+
+
+def test_degree_reads_a_triangle_as_an_undirected_graph():
+    np.testing.assert_allclose(degree(np.triu(path(3))), degree(path(3)))
+    np.testing.assert_allclose(degree(np.tril(path(3))), degree(path(3)))
+
+
+def test_degree_of_a_directed_graph_is_in_plus_out():
+    np.testing.assert_allclose(degree(directed_cycle(3)), [2.0, 2.0, 2.0])
+
+
+def test_density_global_and_nodal():
+    global_den, nodal_den = density(complete(4))
+    assert global_den == pytest.approx(1.0)
+    np.testing.assert_allclose(nodal_den, 1.0)
+    global_den, nodal_den = density(path(3))                    # 2 of 3 edges
+    assert global_den == pytest.approx(2 / 3)
+    np.testing.assert_allclose(nodal_den, [0.5, 1.0, 0.5])
+
+
+def test_density_of_triangle_storage_matches_the_full_matrix():
+    full, triangle = density(path(3)), density(np.triu(path(3)))
+    assert triangle[0] == pytest.approx(full[0])
+    np.testing.assert_allclose(triangle[1], full[1])
+
+
+def test_density_of_a_directed_graph():
+    """3 of the 6 possible directed edges; each node has 2 of 4 possible in+out."""
+    global_den, nodal_den = density(directed_cycle(3))
+    assert global_den == pytest.approx(0.5)
+    np.testing.assert_allclose(nodal_den, 0.5)
 
 
 def test_efficiency_of_a_complete_graph():
@@ -155,9 +203,6 @@ def test_modularity_finds_the_two_triangles():
     assert communities[0] != communities[3]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "degree() returns half the textbook strength on symmetric matrices, so "
-    "participation_coefficient falls outside [0, 1]. See TODO.md K13."))
 def test_participation_coefficient_of_bridged_triangles():
     """Inner nodes keep all links in-module (0); bridge nodes get 1 - (2^2 + 1^2) / 3^2."""
     np.testing.assert_allclose(participation_coefficient(bridged_triangles()).ravel(),

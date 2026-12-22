@@ -4,73 +4,52 @@ from numpy.typing import NDArray
 __all__ = ["degree"]
 
 
-def __aux_symm_triu(W: NDArray) -> NDArray:
-    """Nodal degree of a symmetric/upper-triangular adjacency matrix."""
-    N = np.shape(W)[0]
-    aux = np.ones((N, N))
-    aux = np.triu(aux, k=1)
-    W = W * aux
-    W = W + np.transpose(W)
-    W = np.sum(W, axis=0) / 2
-    return W
+def _without_self_loops(W: NDArray) -> NDArray:
+    """Copy of ``W`` with the main diagonal set to zero."""
+    return W - np.diag(np.diag(W))
 
 
-def __aux_no_match(W: NDArray) -> NDArray:
-    """Nodal degree of a directed (non-symmetric) adjacency matrix."""
-    in_degree = np.sum(W, axis=0)
-    out_degree = np.sum(W, axis=1)
-    W = in_degree + out_degree
-    return W
+def _is_symmetric(W: NDArray) -> bool:
+    """True when ``W`` equals its transpose, up to floating-point noise."""
+    return bool(np.allclose(W, W.T, rtol=1e-10, atol=1e-12))
 
 
-def __degree(W: NDArray) -> NDArray:
-    """
-    Calculates node degree (also called strength in weighted networks).
-
-    Parameters
-    ----------
-    W : numpy 2D matrix
-        Graph matrix. ChannelsXChannels.
-
-    Returns
-    -------
-    nodal_degree : numpy array
-        Nodal degree.
-
-    """
-    W = np.divide(np.round(W * 10000000000), 10000000000)
-    W = W - np.diag(np.diag(W))
-
-    check_symmetry = (W.transpose() == W).all()  # if symmetric
-
-    if (W == np.triu(W)).all():  # if upper triangular
-        check_symmetry = 1
-
-    if (W.transpose() == -W).all():  # if anti-symmetric
-        check_symmetry = 2
-
-    if check_symmetry == 0:
-        nodal_degree = __aux_no_match(W)
-    elif check_symmetry == 1:
-        nodal_degree = __aux_symm_triu(W)
-    elif check_symmetry == 2:
-        nodal_degree = -np.sum(W, axis=0)
-    return nodal_degree
+def _is_triangular(W: NDArray) -> bool:
+    """True when ``W`` has entries on one side of the diagonal only."""
+    return bool(np.allclose(W, np.triu(W), rtol=1e-10, atol=1e-12)
+                or np.allclose(W, np.tril(W), rtol=1e-10, atol=1e-12))
 
 
 def degree(W: NDArray) -> NDArray:
     """
-    Calculates the degree.
+    Node degree: the sum of each node's connection weights.
+
+    In a weighted graph this is also called node strength; in a binary graph
+    it is the number of neighbours. Self-loops (the diagonal) are ignored.
+    How ``W`` is read:
+
+    - symmetric: an undirected graph; the degree is the row sum.
+    - triangular (one side of the diagonal only): an undirected graph stored
+      once; the degree is the row sum plus the column sum.
+    - anything else: a directed graph; the degree is in-degree plus
+      out-degree (column sum plus row sum), as in the Brain Connectivity
+      Toolbox.
 
     Parameters
     ----------
-    W : numpy 2D matrix
-        Graph matrix. ChannelsXChannels.
+    W :
+        Weighted adjacency matrix, shape ``(n_nodes, n_nodes)``. Weights are
+        assumed non-negative; signed networks are not supported.
 
     Returns
     -------
-    nodal_degree : numpy array
-        Nodal degree.
+    nodal_degree :
+        Degree of each node, shape ``(n_nodes,)``.
+
+    Raises
+    ------
+    ValueError
+        If ``W`` is not square or not numeric.
 
     Examples
     --------
@@ -79,16 +58,19 @@ def degree(W: NDArray) -> NDArray:
     >>> W = np.array([[0., 1., 2.],
     ...               [1., 0., 1.],
     ...               [2., 1., 0.]])
-    >>> degree(W).shape
-    (3,)
+    >>> degree(W)
+    array([3., 2., 3.])
 
     """
     W = np.asarray(W)
-    if W.shape[0] != W.shape[1]:
+    if W.ndim != 2 or W.shape[0] != W.shape[1]:
         raise ValueError('W matrix must be square')
 
     if not np.issubdtype(W.dtype, np.number):
         raise ValueError('W matrix contains non-numeric values')
 
-    nodal_degree = __degree(W)
-    return nodal_degree
+    W = _without_self_loops(W)
+    if _is_symmetric(W):
+        return np.sum(W, axis=1)
+    # Directed graph, or an undirected graph stored as a triangle: in + out
+    return np.sum(W, axis=0) + np.sum(W, axis=1)
