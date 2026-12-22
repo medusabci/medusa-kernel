@@ -4,7 +4,8 @@ A **decoding pipeline** is the trainable, stateful, saveable core of a paradigm
 (Layer 1). It turns EEG into one *score* per segment. It is the only class hierarchy
 in the package, on purpose. Application data are thin
 :class:`~medusa.core.serialization.SerializableComponent` containers. Command
-decoding (Layer 2, used only by VEP spellers) is a separate ``CommandDecoder``.
+decoding (Layer 2, used only by VEP spellers) is a separate plain function,
+:func:`~medusa.pipelines.bci.vep_spellers.decoding.command_decoder.select_commands`.
 Offline *analysis pipelines* are plain functions (scripts), not classes.
 
 This module holds:
@@ -101,7 +102,7 @@ class DecodingPipeline(Configurable, PickleableComponent):
     Output
     ------
     :meth:`predict` returns raw *scores* (an ndarray), not commands. For VEP spellers,
-    a ``CommandDecoder`` maps scores to commands in a separate step. For endogenous
+    ``select_commands`` maps scores to commands in a separate step. For the other
     paradigms, the scores are the final output. Store the output's degrees of freedom and
     its ``discrete`` / ``continuous`` meaning as pipeline metadata, not as a type.
     """

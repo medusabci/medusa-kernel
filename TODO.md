@@ -10,8 +10,8 @@ IDs start at K11 (K1–K10 were an earlier plan).
 ## Tracking table
 | ID | Title | Impact | Effort | Status |
 |----|-------|--------|--------|--------|
-| K11 | Get CI green on `2.0` | High | Low | In progress |
-| K14 | Bring `AGENTS.md` up to date | Medium | Medium | Pending |
+| K11 | Get CI green on `2.0` | High | Low | Done |
+| K14 | Bring `AGENTS.md` up to date | Medium | Medium | In progress (user) |
 | K16 | Test coverage: close the gaps, raise the CI gate | High | Medium | Pending |
 | K17 | Widen the quality gates | Medium | High | Pending |
 | K18 | `TRCAPipeline` for VEP spellers | Medium | Medium | Pending |
@@ -26,20 +26,23 @@ IDs start at K11 (K1–K10 were an earlier plan).
 ## K11 — Get CI green on `2.0`
 
 **Problem**
-The `tests` workflow had failed on `2.0` since 2026-06-30. All known causes are
-fixed and pushed (branch triggers, Qt libraries on Linux, four stale tests), but
-no green run has been confirmed yet. The docs are deployed to `gh-pages`, but
-GitHub Pages is not switched on.
+The `tests` workflow failed on `2.0` from 2026-06-30 to 2026-12-22. The causes
+were fixed (branch triggers, Qt libraries on Linux, four stale tests), and run
+`51bf41a` passed all five jobs. The docs are deployed to `gh-pages`, and GitHub
+Pages serves them at https://medusabci.github.io/medusa-kernel/ (since
+2026-12-22).
 
 **Proposed solution**
-Confirm a green run, switch on Pages, and remove one wasted CI step.
+Switch on Pages. (Done.)
 
 **Required changes**
-- [ ] Confirm that `test` (3 OS), `lint`, `headless` and `docs-build` are green.
-- [ ] Enable GitHub Pages on the `gh-pages` branch (Settings → Pages; manual).
-- [ ] `docs.yml`: the "CPU-only PyTorch" steps use `uv run pip`, but a uv venv
-  has no pip, so torch may not land in the project venv. The strict build passes
-  without torch, so drop the steps (or use `uv pip install`).
+- [x] Confirm that `test` (3 OS), `lint`, `headless` and `docs-build` are green.
+- [x] Enable GitHub Pages on the `gh-pages` branch (Settings → Pages; manual).
+- [x] `docs.yml`: drop the "CPU-only PyTorch" steps (`uv run pip` has no pip in
+  a uv venv, and the strict build does not need torch).
+- [x] `tests.yml`: a newer push cancels the older run on the same branch. The
+  macOS job can wait 15 min for a runner and then be cancelled ("not acquired"),
+  and stale runs made that worse.
 
 ---
 
@@ -57,8 +60,13 @@ Restructure `AGENTS.md` to the template, describe the current state of
 `pipelines/`, then retire `pipelines/TODO.md`.
 
 **Required changes**
-- [ ] `AGENTS.md`: template sections; a `pipelines/` row in §2 and a `2.bis`
+- [x] `AGENTS.md`: template sections; a `pipelines/` row in §2 and a `2.bis`
   section on the pipeline architecture.
+- [x] `tests/test_headless_imports.py`: cover `medusa.pipelines` (it already
+  imports without Qt or torch; the test still excluded it).
+- [x] Stale references: `CommandDecoder` in `pipelines/base.py` (Layer 2 is
+  `select_commands`); K9 entries in `docs/contributing.md`, `pyproject.toml`
+  and `tests.yml`.
 - [ ] The user deletes `src/medusa/pipelines/TODO.md` (its open items are K18 and
   K19).
 
@@ -211,8 +219,11 @@ release.
 - [ ] Trusted publishers on PyPI and TestPyPI for `publish.yml`.
 - [ ] One TestPyPI run; install from TestPyPI into a clean environment. This is
   also the first run of `publish.yml` with the bumped artifact actions.
-- [ ] Branch protection on `2.0` and `main`: require `test`, `lint`, `headless`,
-  `docs-build`.
+- [ ] Branch protection on `2.0` and `main`. Require the checks by their job
+  names: `pytest (ubuntu-latest, py3.13)`, `pytest (windows-latest, py3.13)`,
+  `pytest (macos-latest, py3.13)`, `ruff`,
+  `headless smoke (linux, py3.13, core only)`, `docs-build`. When the macOS job
+  gets no runner, re-run it.
 - [ ] Check that `main`'s 3 commits missing from `2.0` (10-20 montage fix) are on
   `1.4`; then merge `2.0` into `main`.
 - [ ] `mkdocs.yml`: set `edit_uri` to `edit/main/docs/` and `extra.colab.branch`

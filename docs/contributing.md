@@ -33,14 +33,14 @@ Pages), so browse a local build over HTTP rather than `file://`:
 - **Python ≥ 3.13** (PEP 649 lazy annotations are the default — no
   `from __future__ import annotations`).
 - **Free functions, not container methods.** Processing / metric /
-  transform code takes NumPy arrays + explicit parameters and is
-  independent of `EEG`, `ECG`, … (see *Functional architecture* in
-  `AGENTS.md`).
+  transform code takes NumPy arrays + explicit parameters and never
+  reads from a data container (see *Functional design*, `AGENTS.md`
+  §2.1).
 - **Type annotations** on every public function (PEP 484). Use
   `numpy.typing.NDArray` *without* a forced dtype unless the algorithm
   truly requires it; sanitise inputs with `np.asarray(signal)` to
   preserve the caller's dtype.
-- **Standardised argument names** (full table in `TODO.md` K9.C):
+- **Standardised argument names** (full table in `AGENTS.md` §5.1):
   `signal`, `fs: float`, `n_channels`, `band: tuple[float, float]`,
   `segment` / `overlap` as fractions in `[0, 1]`, `power_type` (never
   `type`), …
@@ -51,7 +51,7 @@ Pages), so browse a local build over HTTP rather than `file://`:
 - **`np.asarray` over `np.array`** for signal inputs.
 - **Paths via `pathlib`** — Kernel must work on Linux and macOS.
 - **Absolute imports** from `medusa.<module>`.
-- **NumPy-style docstrings** (full template in `TODO.md` K9.A). Document
+- **NumPy-style docstrings** (full rules in `AGENTS.md` §5.3). Document
   shape on the first line of each array parameter; do *not* repeat types
   in the `Parameters` block — the signature is the source of truth.
 
