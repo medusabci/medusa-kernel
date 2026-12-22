@@ -1,79 +1,66 @@
 import numpy as np
 from numpy.typing import NDArray
 
-# Medusa imports
-from medusa.graph.degree import degree
-
 __all__ = ["assortativity"]
-
-
-def __assort(W: NDArray) -> float:
-    """
-    Calculates the assortativity.
-
-    Parameters
-    ----------
-    W : numpy 2D matrix
-        Graph matrix. ChannelsXChannels.
-
-    Returns
-    -------
-    global_assort : numpy array
-        Global assortativity
-
-    """
-    deg = degree(W)
-    ind = np.nonzero(np.triu(W, 1))  # one entry per edge (i < j)
-    K = ind[0].shape[0]
-    deg_i = deg[ind[0]]
-    deg_j = deg[ind[1]]
-
-    num_1 = np.sum(deg_i * deg_j) / K
-    num_2 = (np.sum(0.5 * (deg_i + deg_j)) / K) ** 2
-    num = num_1 - num_2
-
-    den_1 = np.sum(0.5 * (deg_i ** 2 + deg_j ** 2)) / K
-    den_2 = num_2
-    den = den_1 - den_2
-
-    global_assort = num / den
-
-    return global_assort
 
 
 def assortativity(W: NDArray) -> float:
     """
-    Calculates the assortativity, which is a preference of nodes to attach to
-    other nodes that are somehow similar to them
+    Computes the weighted strength assortativity of an undirected graph.
 
     Parameters
     ----------
-    W : numpy 2D matrix
-        Graph matrix. ChannelsXChannels.
+    W : NDArray
+        Weighted adjacency matrix with non-negative weights.
 
     Returns
     -------
-    global_assort : numpy array
-        Global assortativity
-
-    Examples
-    --------
-    >>> import numpy as np
-    >>> from medusa.graph.assortativity import assortativity
-    >>> W = np.array([[0., 1., 2.],
-    ...               [1., 0., 1.],
-    ...               [2., 1., 0.]])
-    >>> isinstance(float(assortativity(W)), float)
-    True
-
+    float
+        Weighted assortativity coefficient in the range [-1, 1].
+        NaN if assortativity is undefined.
     """
-    W = np.asarray(W)
-    if W.shape[0] != W.shape[1]:
-        raise ValueError('W matrix must be square')
+    W = np.array(W, dtype=float, copy=True)
 
-    if not np.issubdtype(W.dtype, np.number):
-        raise ValueError('W matrix contains non-numeric values')
+    if W.ndim != 2 or W.shape[0] != W.shape[1]:
+        raise ValueError("W must be a square matrix")
 
-    global_assort = __assort(W)
+    # Remove self-connections
+    np.fill_diagonal(W, 0.0)
 
-    return global_assort
+    if not np.all(np.isfinite(W)) or np.any(W < 0):
+        raise ValueError("W must contain finite, non-negative weights")
+
+    # Support symmetric and triangular matrices
+    if not np.allclose(W, W.T, rtol=1e-10, atol=1e-12):
+        if np.all(W == np.triu(W)) or np.all(W == np.tril(W)):
+            W = W + W.T
+        else:
+            raise ValueError("W must represent an undirected graph")
+    else:
+        W = (W + W.T) / 2
+
+    if not W.size or W.max() == 0:
+        return float("nan")
+
+    # Normalize weights for numerical stability
+    W /= W.max()
+
+    # Nodal strength
+    s = W.sum(axis=1)
+
+    # Check for constant strength
+    if np.ptp(s) <= 1e-12 * s.max():
+        return float("nan")
+
+    # Weighted mean and centered strengths
+    mu = np.dot(s, s) / s.sum()
+    d = s - mu
+
+    # Weighted Pearson correlation
+    numerator = d @ W @ d
+    denominator = np.dot(s, d**2)
+
+    if denominator <= 0:
+        return float("nan")
+
+    return float(np.clip(numerator / denominator, -1.0, 1.0))
