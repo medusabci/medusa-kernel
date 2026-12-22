@@ -246,6 +246,21 @@ def leave_one_recording_out(
     The recordings are copied into a list first, so the whole corpus stays in memory and
     each fold can reuse it. Prefer an eagerly-loaded corpus (``load_recordings(paths,
     lazy=False)``); a lazy generator would be fully realized here anyway.
+
+    Notes
+    -----
+    For other schemes, use a scikit-learn splitter directly on the list of recordings,
+    with groups taken from each recording's BIDS identity. The splitter yields indices
+    into the list. For example, leave one subject out::
+
+        from sklearn.model_selection import LeaveOneGroupOut
+
+        groups = [r.bids.subject for r in recordings]    # or r.bids.session, r.bids.run
+        for train_idx, test_idx in LeaveOneGroupOut().split(recordings, groups=groups):
+            train = [recordings[i] for i in train_idx]
+            test = [recordings[i] for i in test_idx]
+
+    ``GroupKFold`` and ``StratifiedGroupKFold`` work the same way.
     """
     recs = list(recordings)
     for i, test in enumerate(recs):

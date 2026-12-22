@@ -11,9 +11,7 @@ IDs start at K11 (K1–K10 were an earlier plan).
 | ID | Title | Impact | Effort | Status |
 |----|-------|--------|--------|--------|
 | K11 | Get CI green on `2.0` | High | Low | In progress |
-| K13 | `degree` returns half the strength of symmetric graphs | High | Low | Pending (decision) |
 | K14 | Bring `AGENTS.md` up to date | Medium | Medium | Pending |
-| K15 | `ml/cross_validation.py` and `ml/metrics.py` | Medium | Medium | Pending (decision) |
 | K16 | Test coverage: close the gaps, raise the CI gate | High | Medium | Pending |
 | K17 | Widen the quality gates | Medium | High | Pending |
 | K18 | `TRCAPipeline` for VEP spellers | Medium | Medium | Pending |
@@ -28,59 +26,20 @@ IDs start at K11 (K1–K10 were an earlier plan).
 ## K11 — Get CI green on `2.0`
 
 **Problem**
-The `tests` workflow has failed on `2.0` since 2026-06-30. The workflow fixes are
-pushed (`0da9f36`: branch triggers, Qt libraries on Linux). On that run,
-Linux gets past test collection, but Ubuntu and Windows still fail in the test step:
-four tests that expected old behaviour are fixed locally but not yet committed.
-macOS did not run (GitHub had no runner available).
+The `tests` workflow had failed on `2.0` since 2026-06-30. All known causes are
+fixed and pushed (branch triggers, Qt libraries on Linux, four stale tests), but
+no green run has been confirmed yet. The docs are deployed to `gh-pages`, but
+GitHub Pages is not switched on.
 
 **Proposed solution**
-Commit and push the test fixes, then confirm that every job is green.
+Confirm a green run, switch on Pages, and remove one wasted CI step.
 
 **Required changes**
-- [ ] Commit and push the updated `tests/core/test_settings_tree.py` and
-  `tests/pipelines/bci/vep_spellers/test_bwr_target_fs.py`, and the workflow
-  triggers switched from `master` to `main` (the branch was renamed on 2026-12-22).
 - [ ] Confirm that `test` (3 OS), `lint`, `headless` and `docs-build` are green.
 - [ ] Enable GitHub Pages on the `gh-pages` branch (Settings → Pages; manual).
-- [ ] Bump `actions/checkout` and `astral-sh/setup-uv` (both warn that Node.js 20
-  is deprecated).
-
----
-
-## K13 — `degree` returns half the strength of symmetric graphs
-
-**Problem**
-For a symmetric matrix, `degree` divides by 2 (`__aux_symm_triu`), so each node of a
-triangle gets 1 instead of 2. This comes from 1.x. Effects:
-- `participation_coefficient` leaves its [0, 1] range (−3 on two bridged
-  triangles). A strict `xfail` test pins it
-  (`test_participation_coefficient_of_bridged_triangles`).
-- Nodal `density` is k / (N(N−1)) instead of k / (N−1). Global density is right
-  only because of the halving.
-- `assortativity` is not affected (a correlation does not change with scale).
-- Consumers: `ConnectivityNFTPipeline` (`strength` feature) and the 1.x `itaca_mi`
-  app in medusa-platform.
-
-**Proposed solution**
-Return the textbook strength (sum of each node's weights; in + out for directed
-graphs, as in BCT), and adjust `density` to match.
-Alternative: keep the 1.x value, document it, and give `participation_coefficient`
-the full row sums.
-
-**Required changes**
-- [ ] `graph/degree.py`: drop the `/ 2`.
-- [ ] `graph/density.py`: global = edges / (N(N−1)/2) undirected, edges / (N(N−1))
-  directed; nodal = k / (N−1).
-- [ ] Remove the `xfail` mark; add golden tests for `degree` and nodal `density`.
-- [ ] `ConnectivityNFTPipeline`: check its `reference` modes (a ratio is unchanged,
-  a difference doubles).
-- [ ] `CHANGELOG.md`: list it under **Changed**.
-
-**Open questions**
-- Textbook values, or continuity with 1.x?
-- The anti-symmetric branch (`-np.sum(W, axis=0)`) and the directed density
-  normalisation have not been checked.
+- [ ] `docs.yml`: the "CPU-only PyTorch" steps use `uv run pip`, but a uv venv
+  has no pip, so torch may not land in the project venv. The strict build passes
+  without torch, so drop the steps (or use `uv pip install`).
 
 ---
 
@@ -91,8 +50,6 @@ the full row sums.
 - §2 has no `pipelines/` row. The pipeline architecture is described only in
   `src/medusa/pipelines/TODO.md`, a design log that is partly stale (it still
   describes the dropped MI + NFT merge).
-- §9 lists an `EEGNet` backbone, `ml/cross_validation.py` and `ml/metrics.py`. None
-  of them exist (see K15).
 - The sections do not follow the workspace template (`../AGENTS.md` §5.1).
 
 **Proposed solution**
@@ -102,31 +59,8 @@ Restructure `AGENTS.md` to the template, describe the current state of
 **Required changes**
 - [ ] `AGENTS.md`: template sections; a `pipelines/` row in §2 and a `2.bis`
   section on the pipeline architecture.
-- [ ] `AGENTS.md` §9: remove `EEGNet`; describe `cross_validation` / `metrics` only
-  once they exist.
 - [ ] The user deletes `src/medusa/pipelines/TODO.md` (its open items are K18 and
   K19).
-
----
-
-## K15 — `ml/cross_validation.py` and `ml/metrics.py`
-
-**Problem**
-Both were planned but never started; `medusa.ml` holds only `torch_models/`.
-Pipelines have their own `leave_one_recording_out` (`pipelines/base.py`), which
-yields recordings, not indices.
-
-**Proposed solution**
-`cross_validation.py`: splitters on sklearn's `split()` protocol that return
-indices (leave one recording / session / subject out, with groups from `BidsInfo`).
-`metrics.py`: thin `sklearn.metrics` wrappers, only where they add something.
-Alternative: drop both and point users to `sklearn.model_selection.LeaveOneGroupOut`.
-
-**Required changes**
-- [ ] Decide: build or drop.
-- [ ] If built: modules with `__all__` and tests in `tests/ml/`;
-  `leave_one_recording_out` reuses the splitter.
-- [ ] `AGENTS.md` §9 matches the decision (K14).
 
 ---
 
@@ -159,9 +93,10 @@ and raise the gate after each step.
 ## K17 — Widen the quality gates
 
 **Problem**
-The blocking ruff step (`A`, `ANN`) covers only `signal/` and `graph/`;
-`pyproject.toml` ignores `A` / `ANN` in the other layers. The advisory whole-repo
-step reports 623 findings. Counts per layer without the ignores (2026-12-22):
+The blocking ruff step (`A`, `ANN`) covers only `signal/`, `graph/` and
+`stimulation_hardware/`; `pyproject.toml` ignores `A` / `ANN` in the other layers.
+The advisory whole-repo step reports 623 findings. Counts per layer without the
+ignores (2026-12-22):
 
 | Layer | `A` + `ANN` | `E`, `F`, `I`, `W`, `UP` |
 |---|---|---|
@@ -170,20 +105,19 @@ step reports 623 findings. Counts per layer without the ignores (2026-12-22):
 | `ml` | 214 | 39 |
 | `plots` | 107 | 0 |
 | `pipelines` | 78 | 125 |
-| `stimulation_hardware` | 0 | 0 |
 
-`docs.yml` also builds without `--strict`, although the strict build is now clean.
+The backbones also break the naming rules of `AGENTS.md` §5.1 (for example
+`n_cha` instead of `n_channels`), which ruff does not check.
 
 **Proposed solution**
 Make one layer blocking at a time, cheapest first.
 
 **Required changes**
-- [ ] `tests.yml`: add `src/medusa/stimulation_hardware` to the blocking step
-  (already clean).
-- [ ] `docs.yml`: `uv run mkdocs build --strict`.
 - [ ] Per layer (`plots` → `pipelines` → `ml` → `core` → `widgets`): fix the
   findings, remove its per-file ignore, add it to the blocking step.
 - [ ] Once the repo is clean, drop `continue-on-error` from the advisory step.
+- [ ] `ml/torch_models/backbones/`: rename arguments to the §5.1 names
+  (`n_cha` → `n_channels`, …); update the pipelines that build backbones.
 
 ---
 
@@ -275,7 +209,8 @@ release.
 
 **Required changes**
 - [ ] Trusted publishers on PyPI and TestPyPI for `publish.yml`.
-- [ ] One TestPyPI run; install from TestPyPI into a clean environment.
+- [ ] One TestPyPI run; install from TestPyPI into a clean environment. This is
+  also the first run of `publish.yml` with the bumped artifact actions.
 - [ ] Branch protection on `2.0` and `main`: require `test`, `lint`, `headless`,
   `docs-build`.
 - [ ] Check that `main`'s 3 commits missing from `2.0` (10-20 montage fix) are on

@@ -134,15 +134,17 @@ core, and are imported on demand so the rest of the library stays
 PyTorch-free:
 
 ```python
-from medusa.ml.torch_models.backbones import EEGNet
+from medusa.ml.torch_models.backbones import EEGInception
 from medusa.ml.torch_models.classification import TorchClassifier
 
-clf = TorchClassifier(EEGNet(n_cha=8, samples=128), max_epochs=50, val_split=0.2)
+# X: (n_segments, n_samples, n_channels) = (..., 128, 8)
+clf = TorchClassifier(EEGInception(input_samples=128, n_cha=8), max_epochs=50,
+                      val_split=0.2)
 clf.fit(X_train, y_train)
 accuracy = clf.score(X_test, y_test)
 ```
 
-Backbones (`EEGInception`, `EEGInceptionV2`, `EEGNet`, `EEGSym`) are plain feature
+Backbones (`EEGInception`, `EEGInceptionV2`, `EEGSym`) are plain feature
 extractors; `TorchClassifier` adds a classification head and exposes the familiar
 `fit` / `predict` / `predict_proba` / `score` interface. Trained estimators save to
 a single portable file that reloads across devices (CPU ↔ GPU). If PyTorch is not

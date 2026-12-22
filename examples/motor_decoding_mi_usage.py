@@ -124,6 +124,8 @@ for i, n in enumerate(names):
 
 # --------------------------------------------------------------------------- #
 # 5) Robust estimate: leave-one-recording-out over all 8 runs (every run tested once).
+#    With several subjects or sessions, split by group instead: see the Notes of
+#    leave_one_recording_out (scikit-learn's LeaveOneGroupOut on r.bids.subject).
 # --------------------------------------------------------------------------- #
 cv_true, cv_pred = [], []
 for tr, te in leave_one_recording_out(train + test):

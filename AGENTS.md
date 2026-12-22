@@ -285,7 +285,7 @@ pre-trained weights come from outside.
 - **One estimator per use case** — no head registries or hidden default heads.
   Heads and `classes_` are inferred from data at `fit` time. Neural-network
   modules live in `backbones/`; shipped backbones are `EEGInception`,
-  `EEGInceptionV2`, `EEGNet`, and `EEGSym`.
+  `EEGInceptionV2`, and `EEGSym`.
 - **Torch gating.** Importing `ml/torch_models/` runs `require_torch()`;
   estimator modules also run `require_lightning()`. A missing install raises
   `TorchNotInstalled` (an `ImportError` subclass) naming the recommended
@@ -295,8 +295,14 @@ pre-trained weights come from outside.
   `config + state_dict` bundle (estimator params, backbone `get_config()`, CPU
   `state_dict`, fitted head state) — never a raw module pickle — so a model
   fitted on GPU reloads on CPU and vice versa.
-- `ml/cross_validation.py` provides biomedical splitters following sklearn's
-  `split()` protocol (returning indices); `ml/metrics.py` wraps `sklearn.metrics`.
+- **Cross-validation and metrics come from scikit-learn.** Use its splitters
+  directly (`LeaveOneGroupOut`, `GroupKFold`, `StratifiedGroupKFold`); on a list
+  of recordings, take groups from `r.bids` (subject, session, run).
+  `pipelines.leave_one_recording_out` is the one shortcut. Add an
+  `ml/cross_validation.py` only for a scheme scikit-learn lacks, on its `split()`
+  protocol (yield index arrays, never copied data). There are no wrappers over
+  `sklearn.metrics`; BCI-specific metrics (ITR) live in
+  `pipelines/bci/performance.py`.
 
 ---
 
