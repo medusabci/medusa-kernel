@@ -6082,6 +6082,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6171,6 +6182,17 @@
     <span class="md-ellipsis">
       
         Removed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
       
     </span>
   </a>
@@ -6271,9 +6293,10 @@ model (see <strong>Legacy compatibility</strong> under <em>Added</em> below).</p
 <li>Processing routines are <strong>free functions over arrays</strong> (NumPy in, NumPy out);
   stateful transforms follow the scikit-learn <code>fit</code> / <code>transform</code> convention.</li>
 <li><strong>Pipelines</strong> restructured: VEP spellers live under
-  <code>medusa.pipelines.bci.vep_spellers</code> with a two-layer design — a <code>Pipeline</code>
-  that scores EEG and a <code>CommandDecoder</code> that maps scores to commands — and
-  endogenous paradigms (motor imagery, neurofeedback) are grouped together.</li>
+  <code>medusa.pipelines.bci.vep_spellers</code> with a two-layer design — a
+  <code>DecodingPipeline</code> that scores EEG and a <code>VEPCommandDecoder</code> that maps scores
+  to commands. Motor imagery and neurofeedback have their own packages
+  (<code>motor_decoding</code>, <code>neurofeedback</code>).</li>
 <li><code>SettingsTree</code> configuration is now JSON-only.</li>
 </ul>
 <h3 id="removed">Removed<a class="headerlink" href="#removed" title="Permanent link">&para;</a></h3>
@@ -6283,6 +6306,17 @@ model (see <strong>Legacy compatibility</strong> under <em>Added</em> below).</p
   types (EEG + EOG + TRIG …) in one stream.</li>
 <li>Dataset containers and BIDS <strong>dataset</strong> I/O: the kernel stays BIDS-<em>aligned</em>
   at the single-recording level; dataset assembly moves to a separate tool.</li>
+</ul>
+<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Graph metrics (<code>medusa.graph</code>) that returned wrong values in 1.x:</li>
+<li><code>betweenness</code> no longer overwrites the input matrix, and turns each weight
+    w into a length 1/w. Results now match networkx.</li>
+<li><code>assortativity</code> correlates degrees over connected node pairs only, not over
+    all pairs.</li>
+<li><code>efficiency</code> no longer fails on a node with a single neighbour.</li>
+<li><code>path_length</code> now applies <code>diagonal_dist</code> and <code>infinite_dist</code> (before, any
+    value raised an error).</li>
 </ul>
 <h2 id="1x">[1.x]<a class="headerlink" href="#1x" title="Permanent link">&para;</a></h2>
 <p>For the history of the 1.x series, see the Git tags (<code>v1.2.1</code> … <code>v1.4.3</code>) and
