@@ -1,84 +1,74 @@
 import numpy as np
 from numpy.typing import NDArray
 
+from medusa.graph.degree import (
+    _is_symmetric,
+    _is_triangular,
+)
+
 __all__ = ["clustering_coefficient"]
-
-
-def __clustering(W: NDArray) -> NDArray:
-    r"""
-    Calculates the ClC of each node of the graph contained in the matrix W.
-
-    It is calculated as follows:
-              ___   ___
-              \     \    Wik * Wli * Wkl
-              /__   /__
-              k~=i (l~=k & l~=i)
-    ClC = -----------------------------
-              ___   ___
-              \     \    Wik * Wil
-              /__   /__
-              k~=i (l~=k & l~=i)
-
-    C.J. Stam, et ál. (2009). "Graph theoretical analysis of
-    magnetoencephalographic functional connectivity in Alzheimer’s
-    disease". Brain, 132:213–224.
-
-    Parameters
-    ----------
-    W : numpy 2D matrix
-        Graph matrix. ChannelsXChannels.
-        
-    Returns
-    -------
-    nodal_clc : numpy array
-        Nodal clustering coefficient
-        
-    """
-
-    if not np.issubdtype(W.dtype, np.number):
-        raise ValueError('W matrix contains non-numeric values')
-
-    A = np.ones(W.shape)
-    A[W<=0] = 0
-    S = np.power(W, 1/3) + np.power(np.transpose(W), 1/3)
-    K = np.sum(A + np.transpose(A),axis=1)
-    cyc_3 = np.diag(np.linalg.matrix_power(S,3)) / 2
-    K[cyc_3 == 0] = np.inf
-    f1 = np.multiply(K,(K - 1))
-    f2 = 2 * np.diag(np.linalg.matrix_power(A,2))
-    CYC_3 = f1 - f2
-    nodal_clc = cyc_3 / CYC_3
-
-    return nodal_clc
 
 
 def clustering_coefficient(W: NDArray) -> NDArray:
     """
-    Calculates the clustering coefficient.
+    Computes the weighted clustering coefficient of each node.
+
+    Supports undirected, directed and triangular adjacency matrices.
+    Self-connections are ignored.
 
     Parameters
     ----------
-    W : numpy 2D matrix
-        Graph matrix. ChannelsXChannels.
+    W : NDArray
+        Weighted adjacency matrix with non-negative weights.
 
     Returns
     -------
-    nodal_clc : numpy array
-        Nodal clustering coefficient
-
-    Examples
-    --------
-    >>> import numpy as np
-    >>> from medusa.graph.clustering_coefficient import clustering_coefficient
-    >>> W = np.array([[0., 1., 2.],
-    ...               [1., 0., 1.],
-    ...               [2., 1., 0.]])
-    >>> clustering_coefficient(W).shape
-    (3,)
-
+    NDArray
+        Nodal clustering coefficient, shape (n_nodes,).
+        Nodes without possible triangles receive a value of zero.
     """
+
     W = np.asarray(W)
-    if W.shape[0] != W.shape[1]:
-        raise ValueError('W matrix must be square')
-    nodal_clc = __clustering(W)
+
+    if W.ndim != 2 or W.shape[0] != W.shape[1]:
+        raise ValueError("W matrix must be square")
+
+    if not np.issubdtype(W.dtype, np.number) or np.iscomplexobj(W):
+        raise ValueError("W must contain real numeric values")
+
+    W = W.astype(float, copy=True)
+
+    # Remove self-connections
+    np.fill_diagonal(W, 0.0)
+
+    if not np.all(np.isfinite(W)) or np.any(W < 0):
+        raise ValueError("W must contain finite, non-negative weights")
+
+    # Support undirected graphs stored as triangular matrices
+    if not _is_symmetric(W) and _is_triangular(W):
+        W = W + W.T
+
+    # Binary adjacency matrix
+    A = (W > 0).astype(float)
+
+    # Symmetrized cube-root weighted adjacency matrix
+    S = np.cbrt(W) + np.cbrt(W.T)
+
+    # Total binary degree
+    K = np.sum(A + A.T, axis=1)
+
+    # Weighted triangles
+    triangles = np.diag(S @ S @ S) / 2.0
+
+    # Number of possible triangles
+    denominator = K * (K - 1) - 2 * np.diag(A @ A)
+
+    # Nodal clustering coefficient
+    nodal_clc = np.divide(
+        triangles,
+        denominator,
+        out=np.zeros(W.shape[0]),
+        where=denominator > 0,
+    )
+
     return nodal_clc
