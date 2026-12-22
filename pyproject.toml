@@ -205,12 +205,12 @@ ignore = [
     "E501",  # line too long (handled by formatter)
 ]
 
-# K9 scoping: the `A` (builtin-shadowing) and `ANN` (annotation) rules are
-# enforced only on the layers K9 has brought to standard — `signal/` and
-# `graph/`. The remaining layers are annotated in later phases; until then
-# `A`/`ANN` there would be pure noise, so they are ignored per-directory.
-# Remove an entry once its layer reaches the K9 standard. The general
-# E/F/I/W/UP set still applies everywhere. See TODO.md K9 Phase 6.
+# The `A` (builtin-shadowing) and `ANN` (annotation) rules apply only to the
+# layers already brought to standard: `signal/`, `graph/` and
+# `stimulation_hardware/` (the blocking CI step). Until the other layers are
+# annotated, `A`/`ANN` there would be noise, so they are ignored per directory.
+# Remove an entry once its layer is clean. The general E/F/I/W/UP set still
+# applies everywhere. See TODO.md K17.
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["ANN", "A"]
 "src/medusa/core/**" = ["ANN", "A"]

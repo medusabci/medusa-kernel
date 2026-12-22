@@ -29,9 +29,9 @@ jobs:
           enable-cache: true
       - run: uv python install 3.13
       - name: Install project + docs extras
+        # No torch: mkdocstrings reads the API statically and the notebooks
+        # are not executed, so the torch-gated modules document fine without it.
         run: uv sync --extra docs
-      - name: Install CPU-only PyTorch (so medusa.ml.deep_learning is importable)
-        run: uv run pip install torch --index-url https://download.pytorch.org/whl/cpu --quiet
       - name: Build
         # --strict: any warning (broken link, malformed docstring) fails the build.
         run: uv run mkdocs build --strict
@@ -56,7 +56,6 @@ jobs:
           enable-cache: true
       - run: uv python install 3.13
       - run: uv sync --extra docs
-      - run: uv run pip install torch --index-url https://download.pytorch.org/whl/cpu --quiet
       - name: Configure git
         run: |
           git config user.name "github-actions[bot]"
@@ -87,7 +86,6 @@ jobs:
           enable-cache: true
       - run: uv python install 3.13
       - run: uv sync --extra docs
-      - run: uv run pip install torch --index-url https://download.pytorch.org/whl/cpu --quiet
       - name: Configure git
         run: |
           git config user.name "github-actions[bot]"

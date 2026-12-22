@@ -1,14 +1,13 @@
 name: tests
 
-# CI introduced with K2 (pyproject.toml + uv), extended in K3 (no-extras
-# smoke job) and brought to its full shape in K7:
-#   - pytest matrix on linux/windows/macos x py3.13 with coverage upload
-#     to Codecov and a 30% coverage gate (initial; raise gradually).
-#   - dedicated `lint` job running `ruff check .`.
-#   - `headless` job kept Linux-only: a bare `pip install` must NOT pull
-#     torch, and the non-visual core must import without LOADING Qt
-#     (PySide6 is a core dep, so it IS installed — only the heavy GUI stays
-#     unloaded). An OS-independent invariant.
+# Jobs:
+#   - test: pytest on Linux / Windows / macOS x py3.13, coverage uploaded to
+#     Codecov, plus a coverage gate (--cov-fail-under; TODO.md K16).
+#   - lint: ruff, blocking on the clean layers, advisory elsewhere (K17).
+#   - headless: Linux only. A bare `pip install` must NOT pull torch, and the
+#     non-visual core must import without LOADING Qt (PySide6 is a core dep,
+#     so it IS installed; only the GUI stays unloaded). An OS-independent
+#     invariant.
 #
 # Future Python versions (3.14+) plug in by extending the matrix.
 
@@ -18,6 +17,12 @@ on:
   pull_request:
     branches: [ main, developers, "2.0" ]
   workflow_dispatch:
+
+concurrency:
+  # A newer push to the same branch (or PR) cancels the older run, so stale
+  # runs do not hold the scarce macOS runners.
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -116,11 +121,10 @@ jobs:
           uv run ruff check --select A,ANN
           src/medusa/signal src/medusa/graph src/medusa/stimulation_hardware
 
-      # Advisory whole-repo lint: the legacy layers still carry hundreds of
-      # pre-K2 findings (long lines, unsorted imports, …) plus un-annotated
-      # internals. The count is visible and trending; this step does not fail
-      # CI until those layers are cleaned (then drop continue-on-error).
-      # Tracked under K9 Phase 6 / K7.
+      # Advisory whole-repo lint: the other layers still carry hundreds of
+      # findings (unsorted imports, pyupgrade, …) plus un-annotated internals.
+      # The count is visible; this step does not fail CI until those layers
+      # are cleaned (then drop continue-on-error). TODO.md K17.
       - name: Run ruff (whole repo, advisory)
         continue-on-error: true
         run: uv run ruff check .

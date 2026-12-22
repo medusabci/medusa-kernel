@@ -6,7 +6,7 @@ Verify that the core surface of `medusa-kernel` is fully importable without
 Contract:
 
 - The non-visual core (``medusa.core`` / ``medusa.signal`` / ``medusa.ml`` /
-  ``medusa.graph`` / ``medusa.stimulation_hardware``) must load WITHOUT importing PySide6, so a headless DSP /
+  ``medusa.graph`` / ``medusa.stimulation_hardware`` / ``medusa.pipelines``) must load WITHOUT importing PySide6, so a headless DSP /
   server install never pulls Qt. ``medusa.plots`` is exempt: it applies the
   light medusa-style theme on import, which initializes the theme manager and
   loads ``PySide6.QtCore`` (PySide6 is a core dependency) — the same QtCore
@@ -16,7 +16,8 @@ Contract:
   (``medusa.ml.torch_models``) import ``torch`` lazily and are out of scope for
   this smoke. PyTorch is *not* shipped as an extra — users install the right
   CUDA/ROCm/CPU build themselves (https://pytorch.org/get-started/).
-- ``medusa.pipelines.*`` is excluded (a separate, deferred migration).
+- ``medusa.pipelines`` must import without ``torch`` too: its deep pipelines are
+  resolved lazily, only when accessed.
 
 These tests will run in CI on the no-extras job (K3 / K7).
 """
@@ -29,8 +30,7 @@ import pytest
 
 # Core subpackages that must import WITHOUT pulling PySide6 (or torch) at module
 # load time. PySide6 is now a core dependency (so it is installed), but it is
-# heavy: only ``medusa.widgets`` should import it. ``medusa.pipelines.*`` is
-# intentionally excluded (a separate, deferred BCI/ChannelSet migration).
+# heavy: only ``medusa.widgets`` should import it.
 HEADLESS_MODULES: list[str] = [
     "medusa",
     "medusa.core",
@@ -62,6 +62,10 @@ HEADLESS_MODULES: list[str] = [
     "medusa.stimulation_hardware.display",
     "medusa.plots",
     "medusa.ml",
+    "medusa.pipelines",
+    "medusa.pipelines.bci.vep_spellers",
+    "medusa.pipelines.bci.motor_decoding",
+    "medusa.pipelines.bci.neurofeedback",
 ]
 
 
