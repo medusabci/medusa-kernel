@@ -1073,8 +1073,6 @@
       
         
       
-        
-      
     
     
     
@@ -1480,34 +1478,6 @@
           </ul>
         </nav>
       
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api/medusa/core/dataset/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    dataset
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -6294,8 +6264,8 @@ model (see <strong>Legacy compatibility</strong> under <em>Added</em> below).</p
   stateful transforms follow the scikit-learn <code>fit</code> / <code>transform</code> convention.</li>
 <li><strong>Pipelines</strong> restructured: VEP spellers live under
   <code>medusa.pipelines.bci.vep_spellers</code> with a two-layer design — a
-  <code>DecodingPipeline</code> that scores EEG and a <code>VEPCommandDecoder</code> that maps scores
-  to commands. Motor imagery and neurofeedback have their own packages
+  <code>DecodingPipeline</code> that scores EEG and a <code>select_commands</code> function that maps
+  scores to commands. Motor imagery and neurofeedback have their own packages
   (<code>motor_decoding</code>, <code>neurofeedback</code>).</li>
 <li><code>SettingsTree</code> configuration is now JSON-only.</li>
 <li><code>medusa.graph.degree</code> returns the standard node strength (the sum of each
@@ -6312,6 +6282,10 @@ model (see <strong>Legacy compatibility</strong> under <em>Added</em> below).</p
   types (EEG + EOG + TRIG …) in one stream.</li>
 <li>Dataset containers and BIDS <strong>dataset</strong> I/O: the kernel stays BIDS-<em>aligned</em>
   at the single-recording level; dataset assembly moves to a separate tool.</li>
+<li><code>cross_cwt</code> (1.x <code>medusa.transforms.cross_cwt</code>). Its magnitude is not
+  normalized, so it is large wherever both signals have high power, coupled or
+  not, and its <code>'phase'</code> mode smoothed the wrapped angle, which gave wrong
+  values near ±π. <code>cwt_spectrogram</code> is unchanged.</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
