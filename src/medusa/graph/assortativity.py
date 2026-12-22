@@ -2,7 +2,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 # Medusa imports
-from medusa.graph import degree
+from medusa.graph.degree import degree
 
 __all__ = ["assortativity"]
 
@@ -22,8 +22,8 @@ def __assort(W: NDArray) -> float:
         Global assortativity
 
     """
-    deg = degree.__degree(W)
-    ind = np.triu_indices(W.shape[0], 1, W.shape[1])
+    deg = degree(W)
+    ind = np.nonzero(np.triu(W, 1))  # one entry per edge (i < j)
     K = ind[0].shape[0]
     deg_i = deg[ind[0]]
     deg_j = deg[ind[1]]

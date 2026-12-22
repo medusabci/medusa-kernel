@@ -1,7 +1,8 @@
 import numpy as np
 from numpy.typing import NDArray
 
-from medusa.graph import degree, modularity
+from medusa.graph.degree import degree
+from medusa.graph.modularity import modularity
 
 __all__ = ["participation_coefficient"]
 
@@ -42,9 +43,9 @@ def participation_coefficient(W: NDArray) -> NDArray:
 
     N = W.shape[0]  # Graph size
 
-    _, community = modularity.modularity(W, 1)  # Community vector
+    _, community = modularity(W, 1)  # Community vector
 
-    deg = degree.degree(W)  # Degree of each node
+    deg = degree(W)  # Degree of each node
 
     # Multiplying each graph row by its community vector
     Gc = np.matmul(np.where(deg != 0, 1, 0)[:, np.newaxis], community.T)

@@ -39,9 +39,10 @@ model (see **Legacy compatibility** under *Added* below).
 - Processing routines are **free functions over arrays** (NumPy in, NumPy out);
   stateful transforms follow the scikit-learn `fit` / `transform` convention.
 - **Pipelines** restructured: VEP spellers live under
-  `medusa.pipelines.bci.vep_spellers` with a two-layer design — a `Pipeline`
-  that scores EEG and a `CommandDecoder` that maps scores to commands — and
-  endogenous paradigms (motor imagery, neurofeedback) are grouped together.
+  `medusa.pipelines.bci.vep_spellers` with a two-layer design — a
+  `DecodingPipeline` that scores EEG and a `VEPCommandDecoder` that maps scores
+  to commands. Motor imagery and neurofeedback have their own packages
+  (`motor_decoding`, `neurofeedback`).
 - `SettingsTree` configuration is now JSON-only.
 
 ### Removed
@@ -51,6 +52,17 @@ model (see **Legacy compatibility** under *Added* below).
   types (EEG + EOG + TRIG …) in one stream.
 - Dataset containers and BIDS **dataset** I/O: the kernel stays BIDS-*aligned*
   at the single-recording level; dataset assembly moves to a separate tool.
+
+### Fixed
+
+- Graph metrics (`medusa.graph`) that returned wrong values in 1.x:
+  - `betweenness` no longer overwrites the input matrix, and turns each weight
+    w into a length 1/w. Results now match networkx.
+  - `assortativity` correlates degrees over connected node pairs only, not over
+    all pairs.
+  - `efficiency` no longer fails on a node with a single neighbour.
+  - `path_length` now applies `diagonal_dist` and `infinite_dist` (before, any
+    value raised an error).
 
 ## [1.x]
 

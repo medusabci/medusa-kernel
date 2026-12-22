@@ -8,10 +8,10 @@ centralities. :func:`surrogate_graph` builds a weight-shuffled surrogate
 network for statistical testing.
 """
 
-# ``assortativity``, ``density`` and ``participation_coefficient`` import
-# their sibling *modules* (``degree``, ``modularity``) at import time, so load
-# them first: the ``degree`` and ``modularity`` re-exports below bind functions
-# of the same name into this package namespace, shadowing those submodules.
+# The ``degree`` and ``modularity`` re-exports bind functions over the
+# submodules of the same name, so ``from medusa.graph import degree`` yields
+# the function. Sibling modules must import from the submodule itself
+# (``from medusa.graph.degree import degree``), never from this package.
 from medusa.graph.assortativity import assortativity
 from medusa.graph.betweeenness_centrality import betweenness
 from medusa.graph.clustering_coefficient import clustering_coefficient

@@ -9,14 +9,15 @@ def betweenness(W: NDArray, norm: bool = True) -> NDArray:
     Calculates the betweenness centrality of the graph, which is the
     probability that node i belongs to one of the graph shortest paths
 
-    Note: W must be converted to a connection-length matrix. It is common to
-    obtain it via mapping from weight to length. BC is normalised to the
-    range [0 1] as BC/[(N-1)(N-2)]
+    W holds connection weights (stronger = closer). Each non-zero weight w is
+    turned into a connection length 1/w before the shortest paths are found;
+    W itself is not modified. BC is normalised to the range [0 1] as
+    BC/[(N-1)(N-2)].
 
     Parameters
     ----------
     W : numpy 2D matrix
-        Graph matrix. ChannelsXChannels.
+        Graph matrix of connection weights. ChannelsXChannels.
     norm :
         Normalisation. 0 = no, 1 = yes. Default = True
 
@@ -48,8 +49,9 @@ def betweenness(W: NDArray, norm: bool = True) -> NDArray:
         raise ValueError('W matrix contains non-numeric values')
 
     n = W.shape[0]
-    E = np.argwhere(W)
-    W[E] = 1/W[E] # Invert weights
+    W = W.astype(float)  # copy: never mutate the caller's matrix
+    E = W != 0
+    W[E] = 1 / W[E]  # Invert weights into connection lengths
     BC = np.zeros((n,1)) # Vertex betweenness
 
     for u in range(0,n):

@@ -2,7 +2,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 # Medusa imports
-from medusa.graph import degree
+from medusa.graph.degree import degree
 
 __all__ = ["density"]
 
@@ -33,7 +33,7 @@ def __density(W: NDArray) -> tuple[float, NDArray]:
         check_symmetry = 2
 
     N = W.shape[0]
-    deg = degree.__degree(W)
+    deg = degree(W)
 
     if check_symmetry == 0 or check_symmetry == 2:
         norm_value = N * (N - 1)

@@ -88,10 +88,9 @@ def efficiency(W: NDArray) -> tuple[float, NDArray]:
         raise ValueError('W matrix contains non-numeric values')
 
     N = W.shape[0]  # Number of graph nodes
-    W1 = np.copy(W) # Graph copy
     A = np.where(W != 0,1,0) # Connections matrix
-    idx = np.copy(A)
-    W1 = np.where(idx,1/W1,0) # Distance matrix (inverse of the non-zero weights)
+    # Distance matrix (inverse of the non-zero weights)
+    W1 = np.divide(1, W, out=np.zeros(W.shape), where=A != 0)
 
     # Global efficiency
     e = __distance_inv_wei(W1)
@@ -102,8 +101,8 @@ def efficiency(W: NDArray) -> tuple[float, NDArray]:
     for u in range(0,N):
         V = np.argwhere(np.logical_or(A[u,:],A.T[:,u])) # Neighbours
         sw = W[u,V]**(1/3) + W.T[u,V]**(1/3) # Symmetrized weights vector
-        W1_tmp = np.copy(W1[np.squeeze(V),:])
-        e = __distance_inv_wei(W1_tmp[:,np.squeeze(V)]) # Inverse distance matrix
+        # ravel, not squeeze: a single neighbour must stay a (1, 1) sub-graph
+        e = __distance_inv_wei(W1[np.ix_(V.ravel(), V.ravel())]) # Inverse distance matrix
         se = e**(1/3) + e.T**(1/3) # Symmetrized inverse distance matrix
         num = np.sum(np.sum((sw.T*sw)*se))/2 # Numerator
 

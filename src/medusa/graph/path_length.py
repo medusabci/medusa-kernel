@@ -40,8 +40,8 @@ def __charpath(
         Network diameter.
 
     """
-    if np.any(D == np.nan):
-        print('Error: distance matrix contains nan values')
+    if np.isnan(D).any():
+        raise ValueError('Distance matrix contains NaN values')
     if not diagonal_dist or diagonal_dist == None:
         np.fill_diagonal(D, np.nan)  # Fill diagonal with nans
     if not infinite_dist and not infinite_dist == None:
@@ -179,16 +179,17 @@ def path_length(
 
     if not infinite_dist == None and not (infinite_dist == 0 or infinite_dist == 1
             or infinite_dist == True or infinite_dist == False):
-        raise ValueError('Variable "diagonal_dist" must be either 0, 1, or bool')
+        raise ValueError('Variable "infinite_dist" must be either 0, 1, or bool')
 
-    if not infinite_dist == None:
-        infinite_dist = infinite_dist.astype(bool)
-    if not diagonal_dist == None:
-        diagonal_dist = diagonal_dist.astype(bool)
+    if infinite_dist is not None:
+        infinite_dist = bool(infinite_dist)
+    if diagonal_dist is not None:
+        diagonal_dist = bool(diagonal_dist)
 
-    L = np.divide(1, W)
-    L[L == np.inf] = 0
+    # Connection lengths: 1/w for each link, 0 (no link) elsewhere
+    L = np.divide(1, W, out=np.zeros(W.shape), where=W != 0)
     nodal_d, _ = __distance_wei(L)
-    global_pl, efficiency, nodal_ecc, radius, diameter = __charpath(np.copy(nodal_d))
+    global_pl, efficiency, nodal_ecc, radius, diameter = __charpath(
+        np.copy(nodal_d), diagonal_dist, infinite_dist)
 
     return global_pl, efficiency, nodal_ecc, radius, diameter, nodal_d
