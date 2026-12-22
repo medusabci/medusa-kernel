@@ -2,8 +2,7 @@
 Flat bucket for all nonlinear / information-theoretic measures: entropies,
 algorithmic complexity, geometric / phase-space measures. Sub-grouping
 into ``{complexity, geometric, fractal, chaos}`` is deliberately deferred
-until the bucket grows past the current 5 functions (see TODO.md K1
-"Open questions").
+until the bucket grows past the current 5 functions.
 """
 from medusa.signal.metrics.nonlinear.central_tendency import (
     central_tendency_measure,

@@ -5,7 +5,7 @@ not by mathematical lineage:
 - ``nonlinear``       : how regular / structured is the dynamics?
 - ``discriminability``: how well does this feature separate classes?
 - ``connectivity``    : how do channels relate to each other?
-See ``TODO.md`` K1 for the rationale.
+See ``AGENTS.md`` §7 for the rationale.
 """
 from medusa.signal.metrics import (
     connectivity,

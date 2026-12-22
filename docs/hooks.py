@@ -19,6 +19,7 @@ plugin boilerplate is needed.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 # Inline SVG icons (Material Design Icons — Apache 2.0 / MIT compatible).
@@ -39,9 +40,11 @@ _ICON_DOWNLOAD = (
 )
 
 
-def _colab_badge(repo: str, branch: str, src_path: str) -> str:
-    """Return an HTML banner with Colab + GitHub + Download buttons."""
-    nb_path = src_path.replace("\\", "/")
+def _colab_badge(repo: str, branch: str, nb_path: str) -> str:
+    """Return an HTML banner with Colab + GitHub + Download buttons.
+
+    ``nb_path`` is the notebook's POSIX path relative to the repository root.
+    """
     colab_url = (
         f"https://colab.research.google.com/github/{repo}/blob/{branch}/"
         f"{nb_path}"
@@ -85,5 +88,10 @@ def on_page_content(html: str, page: Any, config: Any, files: Any) -> str:  # no
     repo = cfg.get("repo", "medusabci/medusa-kernel")
     branch = cfg.get("branch", "main")
 
-    return _colab_badge(repo, branch, src_path) + html
+    # src_path is relative to docs_dir; GitHub and Colab need the repo path.
+    repo_root = Path(config["config_file_path"]).parent
+    docs_dir = Path(config["docs_dir"]).relative_to(repo_root)
+    nb_path = (docs_dir / src_path).as_posix()
+
+    return _colab_badge(repo, branch, nb_path) + html
 

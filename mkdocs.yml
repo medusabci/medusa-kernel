@@ -4,7 +4,7 @@ site_description: Signal-processing core of the MEDUSA© ecosystem.
 site_author: MEDUSA© contributors
 repo_url: https://github.com/medusabci/medusa-kernel
 repo_name: medusabci/medusa-kernel
-edit_uri: edit/2.0/docs/   # switch to edit/master/docs/ once 2.0 is merged
+edit_uri: edit/2.0/docs/   # switch to edit/main/docs/ once 2.0 is merged
 copyright: Copyright &copy; 2017-2026 MEDUSA© contributors — Apache 2.0
 
 # Default MkDocs URL scheme: every page becomes ``page/index.html`` and is
@@ -93,6 +93,8 @@ exclude_docs: |
   tutorials/*.mdl
   tutorials/*.py
   tutorials/README.md
+  tutorials/AGENTS.md
+  tutorials/*.bak
   assets/README.md
   # Internal MkDocs machinery — these Python files are wired in via the
   # ``hooks:`` and ``plugins.gen-files.scripts:`` keys above, but they are
@@ -216,7 +218,7 @@ extra:
   # Read by docs/hooks.py to build the per-notebook Open-in-Colab URL.
   colab:
     repo: medusabci/medusa-kernel
-    branch: main
+    branch: "2.0"   # switch to main once 2.0 is merged (main has no notebooks yet)
 
 nav:
   - Home: index.md

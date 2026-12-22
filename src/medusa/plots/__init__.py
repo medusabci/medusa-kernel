@@ -17,8 +17,6 @@ Plotting functions return plain matplotlib values — ``(ax, artists)`` — so y
 restyle the named ``artists`` directly (e.g.
 ``medusa_style.categorical_color(0)``), add a colorbar with ``colorbar=True``, and
 export with :func:`save_figure` (transparent-background support).
-
-See ``plots/TODO.md`` for the 2.0 refactor roadmap.
 """
 
 import medusa_style
