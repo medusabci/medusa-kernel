@@ -14,9 +14,9 @@ name: tests
 
 on:
   push:
-    branches: [ master, developers, "2.0", "2.0-*" ]
+    branches: [ main, developers, "2.0", "2.0-*" ]
   pull_request:
-    branches: [ master, developers, "2.0" ]
+    branches: [ main, developers, "2.0" ]
   workflow_dispatch:
 
 jobs:

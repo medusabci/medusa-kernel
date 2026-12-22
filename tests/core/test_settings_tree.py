@@ -695,13 +695,13 @@ class TestOptionalValidation:
 
 
 class TestOptionalRendering:
-    def test_off_reads_as_off_with_the_remembered_value(self, optional_tree):
-        assert "stop_corr = <off> (was 0.9)" in optional_tree.describe()
+    def test_off_reads_as_disabled(self, optional_tree):
+        assert "stop_corr = <disabled>" in optional_tree.describe()
 
     def test_off_is_distinct_from_required_unset(self, optional_tree):
         optional_tree.add_item("mode", value=None, value_options=["a", "b"])
         out = optional_tree.describe()
-        assert "<off>" in out and "mode = <not set>" in out
+        assert "stop_corr = <disabled>" in out and "mode = <not set>" in out
 
     def test_full_detail_marks_it_optional(self, optional_tree):
         assert "optional" in optional_tree.describe(detail="full")

@@ -69,15 +69,21 @@ def test_mixed_native_rates_rejected_without_target_fs(recording_factory,
 # --------------------------------------------------------------------------- #
 # target_fs has to be reachable: filter bank below the new Nyquist, and no upsampling
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("upper", [64.0, 70.0])
-def test_cutoff_at_or_above_the_new_nyquist_is_rejected(recording_factory,
-                                                        cvep_channels, upper):
-    """target_fs=128 Hz keeps only what is under 64 Hz, so a band reaching it is cut."""
+@pytest.mark.parametrize("upper", [64.5, 70.0])
+def test_cutoff_above_the_new_nyquist_is_rejected(recording_factory,
+                                                  cvep_channels, upper):
+    """target_fs=128 Hz keeps only what is under 64 Hz, so a band above it is cut."""
     pipe = _lda(cvep_channels, target_fs=128.0, cutoff=(1.0, upper))
     with pytest.raises(ValueError, match="Nyquist") as excinfo:
         pipe.check_consistency(recording_factory(FS_A))
     message = str(excinfo.value)
     assert str(upper) in message and "64.0" in message
+
+
+def test_cutoff_at_the_new_nyquist_is_accepted(recording_factory, cvep_channels):
+    """A cutoff exactly at Nyquist is the matched setting: only the transition band is lost."""
+    pipe = _lda(cvep_channels, target_fs=128.0, cutoff=(1.0, 64.0))
+    pipe.check_consistency(recording_factory(FS_A))              # must not raise
 
 
 @pytest.mark.parametrize("band_type", ["highpass", "bandstop"])
@@ -148,9 +154,9 @@ def test_deep_pipeline_still_rejects_a_mixed_rate_corpus_without_target_fs(
         pipe.fit([recording_factory(FS_A), recording_factory(FS_B, seed=2)])
 
 
-def test_deep_pipeline_rejects_a_band_reaching_the_new_nyquist(deep_pipeline_factory,
-                                                               recording_factory):
-    pipe = deep_pipeline_factory(target_fs=128.0, band=(1.0, 64.0))
+def test_deep_pipeline_rejects_a_band_above_the_new_nyquist(deep_pipeline_factory,
+                                                            recording_factory):
+    pipe = deep_pipeline_factory(target_fs=128.0, band=(1.0, 70.0))
     with pytest.raises(ValueError, match="Nyquist"):
         pipe.fit([recording_factory(FS_A)])
 

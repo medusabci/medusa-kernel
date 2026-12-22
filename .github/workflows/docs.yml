@@ -2,9 +2,9 @@ name: docs
 
 on:
   push:
-    branches: [master, "2.0", "2.0-*"]
+    branches: [main, "2.0", "2.0-*"]
   pull_request:
-    branches: [master, "2.0"]
+    branches: [main, "2.0"]
   release:
     types: [published]
   workflow_dispatch:
@@ -40,11 +40,11 @@ jobs:
         run: uv run mkdocs build
 
   docs-deploy-dev:
-    # 2.0 is the development line until it is merged into master (the default
+    # 2.0 is the development line until it is merged into main (the default
     # branch, today still the 1.x line, which has no docs workflow).
     if: >-
       github.event_name == 'push' &&
-      (github.ref == 'refs/heads/2.0' || github.ref == 'refs/heads/master')
+      (github.ref == 'refs/heads/2.0' || github.ref == 'refs/heads/main')
     needs: docs-build
     runs-on: ubuntu-latest
     concurrency:
