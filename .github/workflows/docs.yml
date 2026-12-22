@@ -21,10 +21,10 @@ jobs:
   docs-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - run: uv python install 3.13
@@ -33,11 +33,8 @@ jobs:
       - name: Install CPU-only PyTorch (so medusa.ml.deep_learning is importable)
         run: uv run pip install torch --index-url https://download.pytorch.org/whl/cpu --quiet
       - name: Build
-        # NOTE: --strict is intentionally OFF until K9 lands. The K10 plan
-        # (Phase 3) flips it to ON once docstring conventions and type
-        # annotations across the package are clean. Until then, griffe
-        # warnings about malformed docstrings are not treated as failures.
-        run: uv run mkdocs build
+        # --strict: any warning (broken link, malformed docstring) fails the build.
+        run: uv run mkdocs build --strict
 
   docs-deploy-dev:
     # 2.0 is the development line until it is merged into main (the default
@@ -51,10 +48,10 @@ jobs:
       group: gh-pages-deploy   # one writer to gh-pages at a time, across refs
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - run: uv python install 3.13
@@ -82,10 +79,10 @@ jobs:
       group: gh-pages-deploy
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - run: uv python install 3.13

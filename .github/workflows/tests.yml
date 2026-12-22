@@ -35,7 +35,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Qt runtime libraries (Linux)
         # The PySide6 wheel bundles Qt but links against system EGL/GL,
@@ -49,7 +49,7 @@ jobs:
             libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
@@ -81,7 +81,7 @@ jobs:
           -q
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v7
         with:
           files: ./coverage.xml
           flags: ${{ matrix.os }}
@@ -94,10 +94,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
@@ -107,11 +107,14 @@ jobs:
       - name: Resolve and install (with dev extras)
         run: uv sync --extra dev
 
-      # Blocking K9 gate: the layers K9 has brought to standard (signal/ and
-      # graph/) must stay clean, including the A (no-builtin-shadowing) and
-      # ANN (PEP 484 annotations) rules. New regressions there fail CI.
-      - name: Run ruff (K9-enforced layers, blocking)
-        run: uv run ruff check --select A,ANN src/medusa/signal src/medusa/graph
+      # Blocking gate: the layers already brought to standard must stay clean
+      # under the A (no-builtin-shadowing) and ANN (PEP 484 annotations)
+      # rules. New regressions there fail CI. Add a layer here once it is
+      # clean (TODO.md K17).
+      - name: Run ruff (clean layers, blocking)
+        run: >
+          uv run ruff check --select A,ANN
+          src/medusa/signal src/medusa/graph src/medusa/stimulation_hardware
 
       # Advisory whole-repo lint: the legacy layers still carry hundreds of
       # pre-K2 findings (long lines, unsorted imports, …) plus un-annotated
@@ -136,10 +139,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.13
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
