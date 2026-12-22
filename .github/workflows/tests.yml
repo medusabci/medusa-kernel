@@ -14,9 +14,9 @@ name: tests
 
 on:
   push:
-    branches: [ main, developers, "2.0", "2.0-*" ]
+    branches: [ master, developers, "2.0", "2.0-*" ]
   pull_request:
-    branches: [ main, developers, "2.0" ]
+    branches: [ master, developers, "2.0" ]
   workflow_dispatch:
 
 jobs:
@@ -29,10 +29,24 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.13"]
+    env:
+      # No display on the runners: Qt must never try to open a window.
+      QT_QPA_PLATFORM: offscreen
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install Qt runtime libraries (Linux)
+        # The PySide6 wheel bundles Qt but links against system EGL/GL,
+        # xkbcommon, fontconfig and D-Bus, which the bare Ubuntu runner lacks.
+        # Without them `import PySide6.QtWidgets` fails while pytest collects
+        # tests/widgets/.
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
 
       - name: Install uv
         uses: astral-sh/setup-uv@v3

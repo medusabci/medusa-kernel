@@ -4,7 +4,7 @@ site_description: Signal-processing core of the MEDUSA© ecosystem.
 site_author: MEDUSA© contributors
 repo_url: https://github.com/medusabci/medusa-kernel
 repo_name: medusabci/medusa-kernel
-edit_uri: edit/main/docs/
+edit_uri: edit/2.0/docs/   # switch to edit/master/docs/ once 2.0 is merged
 copyright: Copyright &copy; 2017-2026 MEDUSA© contributors — Apache 2.0
 
 # Default MkDocs URL scheme: every page becomes ``page/index.html`` and is
